@@ -1753,7 +1753,7 @@
     reviewOriginalMode: true,
     studyTapLabel: true
   };
-  let historyData = { progress: {}, wrongIds: {}, wrongModes: {} };
+  let historyData = { progress: {}, wrongIds: {}, wrongModes: {}, wrongRegions: {} };
 
   function loadStorage() {
     try {
@@ -1763,6 +1763,7 @@
         if (parsed.settings) settings = { ...settings, ...parsed.settings };
         if (parsed.historyData) historyData = { ...historyData, ...parsed.historyData };
         if (!historyData.wrongModes) historyData.wrongModes = {};
+        if (!historyData.wrongRegions) historyData.wrongRegions = {};
       }
     } catch (e) {}
   }
@@ -1776,6 +1777,7 @@
   let currentMode = 'map';
   let currentRegion = 'all';
   let activeQuestionMode = 'map'; // 実際に表示・判定する形式（review時は問題ごとの誤答形式）
+  let activeQuestionRegion = 'all'; // 実際に地図表示する地域（review時は問題ごとの誤答時の地域）
   let isQuizActive = false;
   let pool = [];
   let queue = [];
@@ -1886,13 +1888,15 @@
     }
   }
 
-  function recordWrong(id, mode = currentMode) {
+  function recordWrong(id, mode = currentMode, region = currentRegion) {
     if (!settings.saveHistory) return;
     historyData.wrongIds[id] = (historyData.wrongIds[id] || 0) + 1;
     if (mode === 'map' || mode === 'choice' || mode === 'input') {
       if (!historyData.wrongModes) historyData.wrongModes = {};
       historyData.wrongModes[id] = mode;
     }
+    if (!historyData.wrongRegions) historyData.wrongRegions = {};
+    historyData.wrongRegions[id] = region || 'all';
     saveStorage();
   }
 
@@ -2072,7 +2076,7 @@
       } else {
         answeredCurrent = true;
         streak = 0;
-        recordWrong(currentCountry.id, 'map');
+        recordWrong(currentCountry.id, 'map', currentRegion);
         const pickedName = COUNTRIES.find(c => c.id === selectedCountryId)?.name || '';
         countryStates[currentCountry.id] = 'state-incorrect';
         wrong1CountryId = null;
@@ -2209,8 +2213,11 @@
       } else {
         activeQuestionMode = 'map';
       }
+      activeQuestionRegion = (historyData.wrongRegions && historyData.wrongRegions[currentCountry.id]) || currentRegion || 'all';
+      focusRegion(activeQuestionRegion);
     } else {
       activeQuestionMode = currentMode;
+      activeQuestionRegion = currentRegion;
     }
 
     if (activeQuestionMode === 'map') {
@@ -2350,6 +2357,10 @@
   }
 
   function updateMapClasses() {
+    const displayRegion = (currentMode === 'review' && currentCountry)
+      ? activeQuestionRegion
+      : currentRegion;
+
     const nodes = document.querySelectorAll('.country-node');
     nodes.forEach(node => {
       const id = node.dataset.id;
@@ -2363,7 +2374,7 @@
       if (id === 'russia' && c) {
         const lbl = node.querySelector('.country-label');
         if (lbl) {
-          const pos = currentRegion === 'europe'
+          const pos = displayRegion === 'europe'
             ? projectCountry(42, 60)
             : projectCountry(c.lon, c.lat);
           lbl.setAttribute('x', pos.x.toFixed(1));
@@ -2371,7 +2382,7 @@
         }
       }
 
-      const inRegion = currentRegion === 'all' || (c && c.region === currentRegion);
+      const inRegion = displayRegion === 'all' || (c && c.region === displayRegion);
       if (!inRegion) node.classList.add('dimmed');
 
       if (currentMode === 'study') {
@@ -2488,7 +2499,7 @@
           } else {
             answeredCurrent = true;
             streak = 0;
-            recordWrong(currentCountry.id, 'choice');
+            recordWrong(currentCountry.id, 'choice', currentRegion);
             countryStates[currentCountry.id] = 'state-incorrect';
             updateMapClasses();
             updateHeaderBadges();
@@ -2559,7 +2570,7 @@
         } else {
           answeredCurrent = true;
           streak = 0;
-          recordWrong(currentCountry.id, 'input');
+          recordWrong(currentCountry.id, 'input', currentRegion);
           countryStates[currentCountry.id] = 'state-incorrect';
           updateMapClasses();
           updateHeaderBadges();
@@ -3004,7 +3015,7 @@
     };
     $('btn-del-execute').onclick = () => {
       if (deleteMode === 'all') {
-        historyData = { progress: {}, wrongIds: {}, wrongModes: {} };
+        historyData = { progress: {}, wrongIds: {}, wrongModes: {}, wrongRegions: {} };
         try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
       } else {
         historyData.progress = {};
@@ -3122,7 +3133,7 @@
       viewBox.h = nh;
       applyViewBox();
     };
-    $('zoom-reset').onclick = () => focusRegion(currentRegion);
+    $('zoom-reset').onclick = () => focusRegion(currentMode === 'review' && currentCountry ? activeQuestionRegion : currentRegion);
 
     const stage = $('map-stage');
     stage.addEventListener('pointerdown', (e) => {
