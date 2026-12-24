@@ -1,0 +1,1131 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>共通テストにも使える！世界地図を覚えろ</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231d4ed8'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%23ffffff' stroke-width='3.5'/%3E%3Cellipse cx='32' cy='32' rx='10' ry='20' fill='none' stroke='%23ffffff' stroke-width='2.5'/%3E%3Cline x1='12' y1='32' x2='52' y2='32' stroke='%23ffffff' stroke-width='2.5'/%3E%3Cline x1='15' y1='21' x2='49' y2='21' stroke='%23ffffff' stroke-width='2'/%3E%3Cline x1='15' y1='43' x2='49' y2='43' stroke='%23ffffff' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="apple-touch-icon.png">
+<meta name="theme-color" content="#1d4ed8">
+<script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js"></script>
+<style>
+  :root {
+    --bg: #f8fafc;
+    --surface: #ffffff;
+    --border: #cbd5e1;
+    --text: #0f172a;
+    --text-muted: #475569;
+    --primary: #1d4ed8;
+    --primary-hover: #1e40af;
+    --primary-light: #eff6ff;
+    --sea: #dbeafe;
+    --land: #93c5fd;
+    --land-stroke: #1e3a8a;
+    --green: #22c55e;
+    --green-bg: #f0fdf4;
+    --orange: #fb923c;
+    --orange-bg: #fff7ed;
+    --red: #f43f5e;
+    --red-bg: #fff1f2;
+    --yellow: #facc15;
+    --yellow-bg: #fefce8;
+    --blue-mark: #1d4ed8;
+    --blue-mark-bg: #eff6ff;
+    --radius: 12px;
+    --shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: "BIZ UDPGothic", "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic UI", Meiryo, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.55;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  button, input { font-family: inherit; }
+
+  /* Header */
+  header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    padding: 12px 16px;
+  }
+  .header-inner {
+    max-width: 1400px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--text);
+    user-select: none;
+    padding-right: 112px;
+    min-width: 0;
+  }
+  .brand > span:last-child { overflow-wrap: anywhere; }
+  .brand-mark {
+    width: 28px;
+    height: 28px;
+    background: var(--primary);
+    color: #fff;
+    border-radius: 7px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding-right: 118px;
+  }
+  .badge {
+    font-size: 0.82rem;
+    font-weight: 700;
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: #e2e8f0;
+    color: var(--text);
+    white-space: nowrap;
+  }
+  .badge-primary { background: var(--primary-light); color: var(--primary); border: 1px solid #bfdbfe; }
+  .badge-streak { background: #fef3c7; color: #92400e; border: 1px solid #fde68a; display: none; }
+  .badge-streak.show { display: inline-flex; align-items: center; }
+
+  .btn-menu {
+    background: var(--surface);
+    border: 1.5px solid var(--border);
+    color: var(--text);
+    height: 40px;
+    padding: 0 14px;
+    border-radius: 8px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-size: 0.88rem;
+    font-weight: 700;
+    position: fixed;
+    top: 9px;
+    right: 16px;
+    z-index: 90;
+    box-shadow: var(--shadow);
+  }
+  .btn-menu:hover { background: #f1f5f9; }
+  .menu-icon { width: 20px; height: 14px; position: relative; display: block; }
+  .menu-icon span {
+    position: absolute; left: 0; width: 100%; height: 2.2px;
+    background: var(--text); border-radius: 2px;
+    transition: transform 0.25s ease, top 0.25s ease, opacity 0.2s ease;
+  }
+  .menu-icon span:nth-child(1) { top: 0; }
+  .menu-icon span:nth-child(2) { top: 6px; }
+  .menu-icon span:nth-child(3) { top: 12px; }
+  .btn-menu.open .menu-icon span:nth-child(1) { top: 6px; transform: rotate(45deg); }
+  .btn-menu.open .menu-icon span:nth-child(2) { opacity: 0; }
+  .btn-menu.open .menu-icon span:nth-child(3) { top: 6px; transform: rotate(-45deg); }
+
+  @media (max-width: 640px) {
+    .brand { font-size: 0.94rem; line-height: 1.3; padding-right: 98px; }
+    .header-right { padding-right: 0; width: 100%; }
+    .btn-menu { height: 36px; padding: 0 10px; font-size: 0.8rem; right: 12px; }
+  }
+
+  /* Layout */
+  .container { max-width: 1400px; margin: 0 auto; padding: 20px 16px 40px; }
+  #top-view { max-width: 960px; margin: 16px auto 0; }
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 22px; box-shadow: var(--shadow); margin-bottom: 16px;
+  }
+  .section-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+  .section-title-left { display: flex; align-items: center; gap: 10px; font-size: 1.05rem; font-weight: 700; }
+  .step-num {
+    width: 26px; height: 26px; border-radius: 50%; background: var(--primary); color: #fff;
+    font-size: 0.85rem; display: inline-flex; align-items: center; justify-content: center; font-weight: 700;
+  }
+  .section-hint { font-size: 0.8rem; color: var(--text-muted); font-weight: 600; }
+
+  .mode-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+  .region-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  @media (max-width: 768px) {
+    .mode-grid { grid-template-columns: repeat(2, 1fr); }
+    .region-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+  @media (max-width: 480px) { .region-grid { grid-template-columns: 1fr; } }
+
+  .select-pill {
+    background: var(--surface); border: 1.5px solid var(--border); border-radius: 10px;
+    padding: 12px 14px; font-size: 0.92rem; font-weight: 700; color: var(--text);
+    cursor: pointer; transition: all 0.15s; display: flex; align-items: center; justify-content: center; text-align: center;
+  }
+  .select-pill:hover { border-color: #60a5fa; background: #f8fafc; }
+  .select-pill.active { border-color: var(--primary); color: var(--primary); background: var(--primary-light); }
+  .region-pill { justify-content: space-between; padding: 13px 16px; }
+  .count-tag { font-size: 0.76rem; font-weight: 700; color: var(--text-muted); background: #f1f5f9; padding: 2px 8px; border-radius: 999px; }
+  .region-pill.active .count-tag { background: #dbeafe; color: var(--primary); }
+
+  .top-actions { display: flex; gap: 12px; margin-top: 20px; justify-content: center; flex-wrap: wrap; }
+  .btn-start { background: var(--primary); color: #fff; border: none; border-radius: 10px; padding: 13px 40px; font-size: 1rem; font-weight: 700; cursor: pointer; }
+  .btn-ai { background: #0f172a; color: #fff; border: none; border-radius: 10px; padding: 13px 26px; font-size: 0.95rem; font-weight: 700; cursor: pointer; }
+  .btn-ai:disabled { background: #cbd5e1; color: #64748b; cursor: not-allowed; }
+  .btn-help { background: var(--surface); color: var(--text); border: 1.5px solid var(--border); border-radius: 10px; padding: 13px 22px; font-size: 0.95rem; font-weight: 700; cursor: pointer; }
+
+  /* Quiz View */
+  #quiz-view { display: none; }
+  .region-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+  .tab-btn { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 6px 14px; font-size: 0.85rem; font-weight: 700; cursor: pointer; }
+  .tab-btn.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+
+  .main-grid { display: grid; grid-template-columns: 1.5fr 1fr; gap: 16px; align-items: start; }
+  @media (min-width: 961px) {
+    .main-grid { align-items: stretch; }
+    .map-panel { display: flex; flex-direction: column; height: calc(100vh - 155px); min-height: 460px; }
+    .map-stage { flex: 1; aspect-ratio: auto !important; }
+    .side-panel { display: flex; flex-direction: column; height: calc(100vh - 155px); min-height: 460px; overflow-y: auto; }
+    .study-list { max-height: none; flex: 1; }
+  }
+  @media (max-width: 960px) { .main-grid { grid-template-columns: 1fr; } }
+
+  .map-panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); }
+  .map-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+  .mode-tabs { display: flex; gap: 4px; flex-wrap: wrap; }
+  .mode-tab { background: #f1f5f9; border: 1px solid transparent; border-radius: 7px; padding: 6px 10px; font-size: 0.82rem; font-weight: 700; color: var(--text-muted); cursor: pointer; }
+  .mode-tab.active { background: var(--primary-light); color: var(--primary); border-color: #bfdbfe; }
+  .label-toggle { display: flex; align-items: center; gap: 6px; font-size: 0.82rem; font-weight: 700; cursor: pointer; }
+
+  .progress-bar-track { width: 100%; height: 6px; background: #e2e8f0; overflow: hidden; }
+  .progress-bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #3b82f6, #06b6d4); transition: width 0.3s ease; }
+
+  .map-stage { position: relative; background: var(--sea); width: 100%; aspect-ratio: 2 / 1; overflow: hidden; touch-action: none; cursor: grab; }
+  .map-stage:active { cursor: grabbing; }
+  #world-svg { width: 100%; height: 100%; display: block; }
+  .grid-label { font-size: 10px; fill: #334155; font-weight: 600; pointer-events: none; }
+  .continent-bg { fill: #e2e8f0; stroke: #0f172a; stroke-width: 0.7; pointer-events: none; }
+  .country-label { font-size: 6.2px; font-weight: 700; fill: #0f172a; text-anchor: middle; pointer-events: none; display: none; paint-order: stroke; stroke: #ffffff; stroke-width: 1.8px; }
+  .country-node.force-label .country-label { font-size: 8.5px; stroke-width: 2.4px; }
+  #world-svg.show-labels .country-node:not(.dimmed) .country-label,
+  .country-node.force-label .country-label { display: block; }
+  .map-overlay { position: absolute; inset: 0; background: rgba(15, 23, 42, 0.55); color: #fff; display: none; align-items: center; justify-content: center; font-size: 1.05rem; font-weight: 700; text-align: center; padding: 16px; pointer-events: none; }
+  .map-overlay.show { display: flex; }
+
+  .zoom-controls { position: absolute; right: 12px; bottom: 12px; display: flex; flex-direction: column; gap: 6px; z-index: 5; }
+  .zoom-btn { width: 36px; height: 36px; border-radius: 8px; border: 1px solid var(--border); background: rgba(255,255,255,0.94); font-size: 1.1rem; font-weight: 700; cursor: pointer; }
+  .zoom-btn.reset { font-size: 0.72rem; }
+
+  /* Side Panel */
+  .side-panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; box-shadow: var(--shadow); min-height: 280px; }
+  .panel-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .mode-badge { background: var(--primary); color: #fff; font-size: 0.78rem; font-weight: 700; padding: 4px 10px; border-radius: 999px; }
+  .target-count { font-size: 0.8rem; font-weight: 700; color: var(--text-muted); }
+  .prompt-sub { font-size: 0.82rem; color: var(--text-muted); font-weight: 700; margin-bottom: 4px; }
+  .prompt-main { font-size: 1.25rem; font-weight: 700; margin-bottom: 14px; }
+  .prompt-country { color: var(--primary); text-decoration: underline; text-underline-offset: 4px; }
+  .info-box { background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 12px; font-size: 0.86rem; font-weight: 600; margin-bottom: 12px; }
+  .confirm-box { background: var(--yellow-bg); border: 1.5px solid #d97706; border-radius: 10px; padding: 12px; margin-bottom: 10px; }
+  .confirm-top { display: flex; align-items: center; justify-content: space-between; font-size: 0.84rem; font-weight: 700; margin-bottom: 10px; gap: 8px; }
+  .link-reset { background: none; border: none; color: var(--primary); font-size: 0.8rem; font-weight: 700; text-decoration: underline; cursor: pointer; }
+  .hint-wrong1 { background: var(--blue-mark-bg); border: 1px solid #93c5fd; color: var(--blue-mark); border-radius: 10px; padding: 10px 12px; font-size: 0.82rem; font-weight: 700; margin-top: 8px; }
+
+  .study-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; max-height: 400px; overflow-y: auto; }
+  .country-btn { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 0.84rem; font-weight: 700; text-align: left; cursor: pointer; }
+  .country-btn.active { background: var(--primary-light); border-color: var(--primary); color: var(--primary); }
+
+  .choices-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+  .choice-btn { display: flex; align-items: center; gap: 10px; background: var(--surface); border: 1.5px solid var(--border); border-radius: 10px; padding: 10px 12px; font-size: 0.92rem; font-weight: 700; cursor: pointer; text-align: left; }
+  .choice-btn.selected { border-color: var(--primary); background: var(--primary-light); color: var(--primary); }
+  .choice-btn.ans-correct { border-color: var(--green); background: var(--green-bg); color: var(--green); }
+  .choice-btn.ans-wrong { border-color: var(--red); background: var(--red-bg); color: var(--red); }
+  .choice-num { width: 24px; height: 24px; border-radius: 6px; background: #f1f5f9; display: inline-flex; align-items: center; justify-content: center; font-size: 0.8rem; }
+
+  .text-input { width: 100%; border: 2px solid var(--primary); border-radius: 10px; padding: 10px 12px; font-size: 1rem; font-weight: 700; margin-bottom: 10px; }
+  .btn-primary { width: 100%; background: var(--primary); color: #fff; border: none; border-radius: 10px; padding: 11px 16px; font-size: 0.94rem; font-weight: 700; cursor: pointer; }
+  .btn-primary:disabled { background: #cbd5e1; color: #64748b; cursor: not-allowed; }
+  .btn-dark { width: 100%; background: #0f172a; color: #fff; border: none; border-radius: 10px; padding: 11px 16px; font-size: 0.94rem; font-weight: 700; cursor: pointer; margin-top: 10px; }
+  .btn-outline { background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; font-size: 0.84rem; font-weight: 700; cursor: pointer; }
+
+  .result-card { border-radius: 12px; padding: 14px; border: 1.5px solid var(--border); }
+  .result-card.correct { background: var(--green-bg); border-color: #86efac; }
+  .result-card.correct2 { background: var(--orange-bg); border-color: #fdba74; }
+  .result-card.incorrect { background: var(--red-bg); border-color: #fca5a5; }
+  .result-title { display: flex; align-items: center; gap: 8px; font-weight: 700; margin-bottom: 6px; }
+  .pill-tag { font-size: 0.74rem; padding: 2px 8px; border-radius: 999px; color: #fff; }
+  .pill-correct { background: var(--green); }
+  .pill-correct2 { background: var(--orange); }
+  .pill-incorrect { background: var(--red); }
+  .result-detail { font-size: 0.86rem; font-weight: 700; margin-bottom: 8px; }
+  .explanation-box { background: #fff; border-radius: 8px; padding: 10px; font-size: 0.84rem; }
+  .explanation-meta { margin-top: 6px; font-size: 0.78rem; color: var(--text-muted); font-weight: 700; }
+  .empty-review { text-align: center; padding: 28px 12px; display: flex; flex-direction: column; gap: 10px; align-items: center; }
+
+  /* Country States */
+  .country-node { cursor: pointer; }
+  .country-shape { fill: var(--land); stroke: var(--land-stroke); stroke-width: 0.9; transition: fill 0.15s; }
+  .country-node:hover .country-shape { fill: #60a5fa; }
+  .country-node.dimmed { pointer-events: none; }
+  .country-node.dimmed .country-shape { fill: #e2e8f0; stroke: #0f172a; stroke-width: 0.8; }
+  .country-node.state-selected .country-shape { fill: var(--yellow) !important; }
+  .country-node.state-wrong1 .country-shape { fill: var(--blue-mark) !important; }
+  .country-node.state-correct1 .country-shape { fill: var(--green) !important; }
+  .country-node.state-correct2 .country-shape { fill: var(--orange) !important; }
+  .country-node.state-incorrect .country-shape { fill: var(--red) !important; }
+  @keyframes blinkRed { 0%, 100% { fill: #f43f5e; stroke: #881337; } 50% { fill: #fda4af; stroke: #e11d48; } }
+  .country-node.state-blink .country-shape { animation: blinkRed 1.1s infinite ease-in-out; }
+
+  /* Drawer */
+  .drawer-backdrop { position: fixed; inset: 0; background: rgba(15,23,42,0.45); z-index: 60; display: none; }
+  .drawer-backdrop.open { display: block; }
+  .drawer { position: fixed; top: 0; right: -360px; width: 340px; max-width: 92vw; height: 100%; background: var(--surface); z-index: 70; box-shadow: -8px 0 24px rgba(15,23,42,0.15); transition: right 0.25s ease; display: flex; flex-direction: column; }
+  .drawer.open { right: 0; }
+  .drawer-header { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid var(--border); font-weight: 700; font-size: 1.05rem; }
+  .drawer-body { flex: 1; overflow-y: auto; padding: 16px 20px; }
+  .drawer-section-label { font-size: 0.74rem; font-weight: 700; color: var(--text-muted); margin: 14px 0 8px; }
+  .drawer-link { width: 100%; background: none; border: none; border-bottom: 1px solid var(--border); padding: 12px 4px; display: flex; align-items: center; justify-content: space-between; font-size: 0.92rem; font-weight: 700; color: var(--text); cursor: pointer; }
+  .setting-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 4px; border-bottom: 1px solid var(--border); cursor: pointer; }
+  .setting-title { font-size: 0.9rem; font-weight: 700; }
+  .setting-desc { font-size: 0.74rem; color: var(--text-muted); }
+  .switch { position: relative; display: inline-block; width: 44px; height: 24px; flex-shrink: 0; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider { position: absolute; cursor: pointer; inset: 0; background: #cbd5e1; border-radius: 999px; transition: 0.2s; }
+  .slider:before { position: absolute; content: ""; height: 18px; width: 18px; left: 3px; bottom: 3px; background: #fff; border-radius: 50%; transition: 0.2s; }
+  input:checked + .slider { background: var(--primary); }
+  input:checked + .slider:before { transform: translateX(20px); }
+
+  .accordion-trigger { width: 100%; background: none; border: none; padding: 12px 4px; display: flex; align-items: center; justify-content: space-between; font-size: 0.9rem; font-weight: 700; color: var(--text); cursor: pointer; border-bottom: 1px solid var(--border); }
+  .accordion-chevron { display: inline-flex; transition: transform 0.22s ease; }
+  .accordion-trigger.open .accordion-chevron { transform: rotate(90deg); }
+  .accordion-content { display: none; padding: 6px 0 10px; }
+  .accordion-content.open { display: block; }
+  .warn-box { background: var(--yellow-bg); border: 1.5px solid #d97706; border-radius: 10px; padding: 12px; margin: 10px 0; font-size: 0.8rem; color: #78350f; font-weight: 700; display: none; }
+  .warn-box.show { display: block; }
+  .warn-box.gray { background: #f1f5f9; border-color: #94a3b8; color: #334155; }
+  .warn-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+  .btn-amber { background: #b45309; color: #fff; border: none; border-radius: 8px; padding: 8px; font-size: 0.8rem; font-weight: 700; cursor: pointer; }
+  .btn-danger-outline { width: 100%; background: var(--surface); border: 1px solid #fca5a5; color: var(--red); border-radius: 8px; padding: 9px 12px; font-size: 0.8rem; font-weight: 700; cursor: pointer; margin-bottom: 8px; }
+  .success-toast { background: var(--green-bg); border: 1px solid #15803d; color: #14532d; border-radius: 8px; padding: 9px 12px; font-size: 0.8rem; font-weight: 700; text-align: center; margin-top: 8px; display: none; }
+  .success-toast.show { display: block; }
+
+  /* Modals */
+  .modal-backdrop { position: fixed; inset: 0; background: rgba(15,23,42,0.5); z-index: 80; display: none; align-items: center; justify-content: center; padding: 16px; }
+  .modal-backdrop.open { display: flex; }
+  .modal-card { background: var(--surface); border-radius: 16px; max-width: 520px; width: 100%; padding: 24px; box-shadow: 0 20px 40px rgba(15,23,42,0.25); }
+  .modal-header-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+  .modal-close-x { width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); font-size: 1.2rem; font-weight: 700; cursor: pointer; }
+  .help-item { background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; font-size: 0.88rem; margin-bottom: 8px; }
+  .help-item.active { background: var(--primary-light); border: 2px solid var(--primary); }
+  .weak-bar-row { display: flex; justify-content: space-between; font-size: 0.84rem; font-weight: 700; margin-bottom: 4px; }
+  .weak-bar-bg { height: 8px; background: #e2e8f0; border-radius: 999px; overflow: hidden; margin-bottom: 10px; }
+  .weak-bar-fill { height: 100%; background: var(--red); border-radius: 999px; }
+
+  /* OAuth Buttons */
+  .oauth-btn {
+    width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px;
+    padding: 12px 16px; border-radius: 10px; font-size: 0.94rem; font-weight: 700;
+    cursor: pointer; margin-bottom: 10px; transition: opacity 0.15s;
+  }
+  .oauth-btn:hover { opacity: 0.9; }
+  .oauth-google { background: #ffffff; color: #0f172a; border: 1.5px solid var(--border); }
+  .oauth-apple { background: #000000; color: #ffffff; border: 1.5px solid #000000; }
+  .login-status-box { background: var(--primary-light); border: 1px solid #bfdbfe; border-radius: 10px; padding: 12px; font-size: 0.86rem; font-weight: 700; color: var(--primary); margin-bottom: 12px; }
+  .login-badge-text { font-size: 0.78rem; font-weight: 700; color: var(--primary); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div class="brand" id="brand-home">
+      <span class="brand-mark" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <circle cx="12" cy="12" r="9"></circle>
+          <ellipse cx="12" cy="12" rx="4.5" ry="9"></ellipse>
+          <line x1="3" y1="12" x2="21" y2="12"></line>
+        </svg>
+      </span>
+      <span>共通テストにも使える！世界地図を覚えろ</span>
+    </div>
+    <div class="header-right">
+      <span class="badge" id="badge-progress" style="display:none;">進捗: 0 / 112</span>
+      <span class="badge badge-primary" id="badge-correct" style="display:none;">正解: 0</span>
+      <span class="badge badge-streak" id="badge-streak">2連続</span>
+    </div>
+  </div>
+</header>
+
+<button class="btn-menu" id="btn-open-menu" aria-label="メニュー">
+  <span class="menu-icon"><span></span><span></span><span></span></span>
+  <span id="menu-btn-label">メニュー</span>
+</button>
+
+<main class="container">
+  <section id="top-view">
+    <div class="card">
+      <div class="section-title">
+        <div class="section-title-left"><span class="step-num">1</span><span>出題形式を選択</span></div>
+      </div>
+      <div class="mode-grid" id="top-mode-grid">
+        <button class="select-pill active" data-mode="map">地図から探す</button>
+        <button class="select-pill" data-mode="choice">4択クイズ</button>
+        <button class="select-pill" data-mode="input">文字入力</button>
+        <button class="select-pill" data-mode="review">誤答を復習</button>
+        <button class="select-pill" data-mode="study">地図を見る</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="section-title">
+        <div class="section-title-left"><span class="step-num">2</span><span>対象地域を選択</span></div>
+        <span class="section-hint" id="top-action-hint">地域を選んで「スタート」または「AI弱点分析・特訓問題作成」</span>
+      </div>
+      <div class="region-grid" id="top-region-grid">
+        <button class="select-pill region-pill" data-region="asia"><span>アジア</span><span class="count-tag">38か国・地域</span></button>
+        <button class="select-pill region-pill" data-region="europe"><span>ヨーロッパ</span><span class="count-tag">30か国・地域</span></button>
+        <button class="select-pill region-pill" data-region="africa"><span>アフリカ</span><span class="count-tag">24か国・地域</span></button>
+        <button class="select-pill region-pill" data-region="north_america"><span>北アメリカ</span><span class="count-tag">8か国・地域</span></button>
+        <button class="select-pill region-pill" data-region="south_america"><span>南アメリカ</span><span class="count-tag">8か国・地域</span></button>
+        <button class="select-pill region-pill" data-region="oceania"><span>オセアニア</span><span class="count-tag">4か国・地域</span></button>
+        <button class="select-pill region-pill active" data-region="all"><span>全地域</span><span class="count-tag">112か国・地域</span></button>
+      </div>
+      <div class="top-actions">
+        <button class="btn-start" id="btn-start">スタート</button>
+        <button class="btn-ai" id="btn-ai-analysis">AI弱点分析・特訓問題作成</button>
+        <button class="btn-help" id="btn-open-help">問題の説明を見る</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="quiz-view">
+    <div class="region-tabs" id="quiz-region-tabs">
+      <button class="tab-btn" data-region="asia">アジア</button>
+      <button class="tab-btn" data-region="europe">ヨーロッパ</button>
+      <button class="tab-btn" data-region="africa">アフリカ</button>
+      <button class="tab-btn" data-region="north_america">北アメリカ</button>
+      <button class="tab-btn" data-region="south_america">南アメリカ</button>
+      <button class="tab-btn" data-region="oceania">オセアニア</button>
+      <button class="tab-btn active" data-region="all">全地域</button>
+    </div>
+
+    <div class="main-grid">
+      <div class="map-panel">
+        <div class="map-toolbar">
+          <div class="mode-tabs" id="quiz-mode-tabs">
+            <button class="mode-tab" data-mode="map">地図から探す</button>
+            <button class="mode-tab" data-mode="choice">4択クイズ</button>
+            <button class="mode-tab" data-mode="input">文字入力</button>
+            <button class="mode-tab" data-mode="review">誤答を復習</button>
+            <button class="mode-tab" data-mode="study">地図を見る</button>
+          </div>
+          <label class="label-toggle" id="label-toggle-wrap">
+            <input type="checkbox" id="toggle-all-labels"><span>国名一括表示</span>
+          </label>
+        </div>
+        <div class="progress-bar-track" id="map-progress-track">
+          <div class="progress-bar-fill" id="map-progress-fill"></div>
+        </div>
+        <div class="map-stage" id="map-stage">
+          <svg id="world-svg" viewBox="0 0 1000 500" preserveAspectRatio="xMidYMid meet">
+            <g id="map-viewport">
+              <g id="grid-layer"></g>
+              <g id="continents-layer"></g>
+              <g id="countries-layer"></g>
+            </g>
+          </svg>
+          <div class="map-overlay" id="map-overlay">間違えたことのある国はありません</div>
+          <div class="zoom-controls">
+            <button class="zoom-btn" id="zoom-in" title="拡大">+</button>
+            <button class="zoom-btn" id="zoom-out" title="縮小">−</button>
+            <button class="zoom-btn reset" id="zoom-reset" title="全体表示">全体</button>
+          </div>
+        </div>
+      </div>
+      <aside class="side-panel" id="side-panel"></aside>
+    </div>
+  </section>
+</main>
+
+<!-- Slide Drawer -->
+<div class="drawer-backdrop" id="drawer-backdrop"></div>
+<aside class="drawer" id="drawer">
+  <div class="drawer-header"><span>メニュー</span></div>
+  <div class="drawer-body">
+    <div class="drawer-section-label">アカウント</div>
+    <button class="drawer-link" id="menu-open-login">
+      <span>ログイン</span>
+      <span class="login-badge-text" id="menu-login-status">未ログイン &gt;</span>
+    </button>
+
+    <div class="drawer-section-label">画面移動</div>
+    <button class="drawer-link" id="menu-go-top"><span>トップページへ戻る</span><span>&gt;</span></button>
+
+    <div class="drawer-section-label">設定</div>
+    <button class="accordion-trigger" id="acc-mode-btn">
+      <span>出題形式</span>
+      <span class="accordion-chevron"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg></span>
+    </button>
+    <div class="accordion-content" id="acc-mode-content">
+      <div class="setting-row"><span class="setting-title">地図から探す：選び直し</span><label class="switch"><input type="checkbox" id="toggle-map-retry" checked><span class="slider"></span></label></div>
+      <div class="setting-row"><span class="setting-title">4択：3択からの再選択</span><label class="switch"><input type="checkbox" id="toggle-choice-retry" checked><span class="slider"></span></label></div>
+      <div class="setting-row"><span class="setting-title">文字入力：やり直し</span><label class="switch"><input type="checkbox" id="toggle-input-retry" checked><span class="slider"></span></label></div>
+      <div class="setting-row"><span class="setting-title">復習：間違えた形式で出題</span><label class="switch"><input type="checkbox" id="toggle-review-original" checked><span class="slider"></span></label></div>
+      <div class="setting-row"><span class="setting-title">地図を見る：国名表示</span><label class="switch"><input type="checkbox" id="toggle-study-label" checked><span class="slider"></span></label></div>
+    </div>
+
+    <button class="accordion-trigger" id="acc-history-btn">
+      <span>履歴</span>
+      <span class="accordion-chevron"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg></span>
+    </button>
+    <div class="accordion-content" id="acc-history-content">
+      <div class="setting-row"><span class="setting-title">解答済みの色分け表示</span><label class="switch"><input type="checkbox" id="toggle-map-colors" checked><span class="slider"></span></label></div>
+      <button class="accordion-trigger" id="accordion-delete-btn" style="color:var(--red);">
+        <span>履歴を削除する</span>
+        <span class="accordion-chevron"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg></span>
+      </button>
+      <div class="accordion-content" id="accordion-delete-content">
+        <div id="delete-step1">
+          <button class="btn-danger-outline" id="btn-del-progress-only">途中進捗のみ削除（誤答記録は残す）</button>
+          <button class="btn-outline" style="width:100%;" id="btn-del-all-init">誤答記録も含めてすべて初期化</button>
+        </div>
+        <div id="delete-step2" class="warn-box">
+          <div id="delete-confirm-text"></div>
+          <div class="warn-actions">
+            <button class="btn-amber" id="btn-del-execute">はい、削除する</button>
+            <button class="btn-outline" id="btn-del-back">キャンセル</button>
+          </div>
+        </div>
+        <div class="success-toast" id="delete-success-toast"></div>
+      </div>
+    </div>
+  </div>
+</aside>
+
+<!-- Login Modal -->
+<div class="modal-backdrop" id="login-modal">
+  <div class="modal-card" style="max-width:440px;">
+    <div class="modal-header-row">
+      <h2>ログイン・データバックアップ</h2>
+      <button class="modal-close-x" id="btn-close-login-x" aria-label="閉じる">×</button>
+    </div>
+    <p style="font-size:0.84rem; color:var(--text-muted); margin-bottom:14px;">
+      ログイン中に学習した記録は自動でバックアップされ、履歴を削除してもいつでも復元できます。
+    </p>
+    <div id="login-status-box" class="login-status-box" style="display:none;"></div>
+    <div id="login-buttons-area">
+      <button class="oauth-btn oauth-google" id="btn-login-google">
+        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="#4285F4" d="M23.52 12.27c0-.85-.08-1.68-.22-2.48H12v4.69h6.46c-.28 1.48-1.12 2.74-2.38 3.58v2.98h3.85c2.25-2.07 3.59-5.12 3.59-8.77z"/>
+          <path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.93-2.91l-3.85-2.98c-1.07.72-2.44 1.15-4.08 1.15-3.14 0-5.8-2.12-6.75-4.97H1.28v3.09C3.25 21.3 7.31 24 12 24z"/>
+          <path fill="#FBBC05" d="M5.25 14.29A7.18 7.18 0 0 1 4.87 12c0-.8.14-1.57.38-2.29V6.62H1.28A11.98 11.98 0 0 0 0 12c0 1.94.46 3.77 1.28 5.38l3.97-3.09z"/>
+          <path fill="#EA4335" d="M12 4.74c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0 7.31 0 3.25 2.7 1.28 6.62l3.97 3.09c.95-2.85 3.61-4.97 6.75-4.97z"/>
+        </svg>
+        <span>Googleでログイン</span>
+      </button>
+      <button class="oauth-btn oauth-apple" id="btn-login-apple">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="#ffffff" aria-hidden="true">
+          <path d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.54 4.09l.01-.01zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z"/>
+        </svg>
+        <span>Appleでログイン</span>
+      </button>
+    </div>
+    <div id="login-actions-area" style="display:none; flex-direction:column; gap:8px;">
+      <button class="btn-primary" id="btn-restore-backup">バックアップから履歴を復元</button>
+      <button class="btn-outline" id="btn-logout" style="width:100%;">ログアウト</button>
+    </div>
+    <div class="success-toast" id="login-toast"></div>
+  </div>
+</div>
+
+<!-- AI Modal -->
+<div class="modal-backdrop" id="ai-modal">
+  <div class="modal-card">
+    <h2>AI弱点分析・特訓問題作成</h2>
+    <div id="ai-modal-body" style="font-size:0.88rem; margin-bottom:16px;"></div>
+    <div style="display:flex; gap:10px;">
+      <button class="btn-primary" id="btn-start-weak-training">弱点特訓を開始する</button>
+      <button class="btn-outline" id="btn-close-ai-modal">閉じる</button>
+    </div>
+  </div>
+</div>
+
+<!-- Help Modal -->
+<div class="modal-backdrop" id="help-modal">
+  <div class="modal-card">
+    <div class="modal-header-row">
+      <h2>問題の説明</h2>
+      <button class="modal-close-x" id="btn-close-help-x">×</button>
+    </div>
+    <div class="help-item" data-help-mode="map"><strong>地図から探す</strong><br>表示された国名を白地図からタップして当てるモードです。</div>
+    <div class="help-item" data-help-mode="choice"><strong>4択クイズ</strong><br>赤く点滅している国の名前を4択から選びます。</div>
+    <div class="help-item" data-help-mode="input"><strong>文字入力</strong><br>赤く点滅している国の名前を直接入力して答えます（ひらがな可）。</div>
+    <div class="help-item" data-help-mode="review"><strong>誤答を復習</strong><br>間違えた国だけを、間違えたときの地域表示のまま復習できます。</div>
+    <div class="help-item" data-help-mode="study"><strong>地図を見る</strong><br>国名や地図をタップして位置と解説を確認できます。</div>
+    <div style="display:flex; gap:10px; margin-top:14px;">
+      <button class="btn-primary" id="btn-help-start">スタート</button>
+      <button class="btn-outline" id="btn-help-back">戻る</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const $ = (id) => document.getElementById(id);
+
+  const COUNTRIES = [
+    // アジア (38)
+    { id:'north_korea', iso:'408', name:'北朝鮮', kana:'きたちょうせん', region:'asia', lon:127.0, lat:40.0, note:'朝鮮半島の北部に位置する。鉄鉱石・石炭などの鉱産資源が分布。', loc:'東アジア' },
+    { id:'south_korea', iso:'410', name:'韓国', kana:'かんこく', region:'asia', lon:127.8, lat:36.2, note:'半導体・自動車などの先端工業が発展。日本と朝鮮海峡を挟む。', loc:'東アジア' },
+    { id:'taiwan', iso:'158', name:'台湾', kana:'たいわん', region:'asia', lon:121.0, lat:23.7, note:'北回帰線が中央を通過。半導体産業が世界有数の規模。', loc:'東アジア' },
+    { id:'mongolia', iso:'496', name:'モンゴル', kana:'もんごる', region:'asia', lon:103.8, lat:46.8, note:'ステップ気候が広がる内陸国。遊牧と鉱業（銅・石炭）が主要産業。', loc:'ロシア・中国に挟まれた内陸' },
+    { id:'china', iso:'156', name:'中国', kana:'ちゅうごく', region:'asia', lon:104.2, lat:35.8, note:'広大な国土と多様な気候を持つ。沿岸部を中心に世界の工場として発展。', loc:'東アジア' },
+    { id:'myanmar', iso:'104', name:'ミャンマー', kana:'みゃんまー', region:'asia', lon:96.0, lat:21.5, note:'エーヤワディー川流域の稲作が盛ん。上座部仏教の国。', loc:'東南アジア大陸部西側' },
+    { id:'laos', iso:'418', name:'ラオス', kana:'らおす', region:'asia', lon:102.5, lat:19.0, note:'東南アジア唯一の内陸国。メコン川の水力発電を周辺国へ輸出。', loc:'インドシナ半島中央' },
+    { id:'thailand', iso:'764', name:'タイ', kana:'たい', region:'asia', lon:100.8, lat:15.2, note:'チャオプラヤ川下流の稲作が盛んでコメの輸出国。自動車産業も集積。', loc:'インドシナ半島中央' },
+    { id:'vietnam', iso:'704', name:'ベトナム', kana:'べとなむ', region:'asia', lon:106.5, lat:16.0, note:'南北に細長い国。コーヒー（ロブスタ種）やコメの輸出が盛ん。', loc:'インドシナ半島東岸' },
+    { id:'cambodia', iso:'116', name:'カンボジア', kana:'かんぼじあ', region:'asia', lon:104.9, lat:12.5, note:'トンレサップ湖やアンコールワットで知られる。', loc:'インドシナ半島南部' },
+    { id:'philippines', iso:'608', name:'フィリピン', kana:'ふぃりぴん', region:'asia', lon:121.8, lat:12.8, note:'多数の島々からなる。カトリック教徒が多く英語が公用語の一つ。', loc:'東南アジア島しょ部東側' },
+    { id:'singapore', iso:'702', name:'シンガポール', kana:'しんがぽーる', region:'asia', lon:103.8, lat:1.3, pin:true, note:'赤道直下の都市国家。マラッカ海峡の要衝で国際金融・貿易の中心。', loc:'マレー半島南端' },
+    { id:'brunei', iso:'096', name:'ブルネイ', kana:'ぶるねい', region:'asia', lon:114.9, lat:4.5, note:'ボルネオ島北岸に位置する産油・天然ガス国。', loc:'ボルネオ島北部' },
+    { id:'malaysia', iso:'458', name:'マレーシア', kana:'まれーしあ', region:'asia', lon:102.0, lat:3.8, note:'パーム油や天然ゴムの生産が盛ん。マレー半島とボルネオ島北部からなる。', loc:'東南アジア中央' },
+    { id:'indonesia', iso:'360', name:'インドネシア', kana:'いんどねしあ', region:'asia', lon:113.5, lat:-2.5, note:'赤道にまたがる世界最大のイスラム人口国。パーム油・石炭・LNGを輸出。', loc:'東南アジア島しょ部' },
+    { id:'timor_leste', iso:'626', name:'東ティモール', kana:'ひがしてぃもーる', region:'asia', lon:125.7, lat:-8.8, note:'21世紀最初の独立国。カトリック教徒が多数を占める。', loc:'インドネシア東端付近' },
+    { id:'pakistan', iso:'586', name:'パキスタン', kana:'ぱきすたん', region:'asia', lon:69.3, lat:30.3, note:'インダス川流域に灌漑農業が広がる。イスラム教徒が多数。', loc:'南アジア北西部' },
+    { id:'india', iso:'356', name:'インド', kana:'いんど', region:'asia', lon:78.9, lat:21.5, note:'世界最多の人口を擁する。IT産業（バンガロール）や綿花・茶の生産が盛ん。', loc:'南アジア' },
+    { id:'nepal', iso:'524', name:'ネパール', kana:'ねぱーる', region:'asia', lon:84.1, lat:28.3, note:'ヒマラヤ山脈の南斜面に位置する内陸国。エベレストを擁する。', loc:'インド・中国間' },
+    { id:'bhutan', iso:'064', name:'ブータン', kana:'ぶーたん', region:'asia', lon:90.4, lat:27.5, note:'チベット仏教の国。国民総幸福量（GNH）で知られる内陸国。', loc:'ヒマラヤ山脈東部' },
+    { id:'bangladesh', iso:'050', name:'バングラデシュ', kana:'ばんぐらでしゅ', region:'asia', lon:90.3, lat:23.8, note:'ガンジス川・ブラマプトラ川のデルタ地帯。ジュートや衣類工業が盛ん。', loc:'南アジア東部' },
+    { id:'sri_lanka', iso:'144', name:'スリランカ', kana:'すりらんか', region:'asia', lon:80.7, lat:7.8, note:'紅茶（セイロンティー）の生産で有名。シンハラ人・タミル人が暮らす。', loc:'インド南東の島国' },
+    { id:'maldives', iso:'462', name:'モルディブ', kana:'もるでぃぶ', region:'asia', lon:73.2, lat:3.2, pin:true, note:'サンゴ礁の環礁からなる島国。海面上昇の影響が懸念される。', loc:'インド南西のインド洋' },
+    { id:'turkey', iso:'792', name:'トルコ', kana:'とるこ', region:'asia', lon:35.2, lat:39.0, note:'ヨーロッパとアジアにまたがる。ボスポラス海峡を挟む。', loc:'アナトリア半島' },
+    { id:'georgia', iso:'268', name:'ジョージア', kana:'じょーじあ', region:'asia', lon:43.5, lat:42.3, note:'黒海東岸・カフカス山脈南麓に位置する。', loc:'黒海とカスピ海の間' },
+    { id:'azerbaijan', iso:'031', name:'アゼルバイジャン', kana:'あぜるばいじゃん', region:'asia', lon:47.5, lat:40.2, note:'カスピ海西岸の産油国（バクー油田）。', loc:'カスピ海西岸' },
+    { id:'cyprus', iso:'196', name:'キプロス', kana:'きぷろす', region:'asia', lon:33.4, lat:35.1, note:'地中海東部の島国。ギリシャ系とトルコ系の対立がある。', loc:'地中海東部' },
+    { id:'israel', iso:'376', name:'イスラエル', kana:'いすらえる', region:'asia', lon:34.9, lat:31.4, note:'ユダヤ教徒が多数。点滴灌漑など先進的な農業技術を持つ。', loc:'地中海東岸' },
+    { id:'syria', iso:'760', name:'シリア', kana:'しりあ', region:'asia', lon:38.9, lat:35.0, note:'地中海東岸に位置し、ユーフラテス川が流れる。', loc:'西アジア' },
+    { id:'iraq', iso:'368', name:'イラク', kana:'いらく', region:'asia', lon:43.6, lat:33.2, note:'ティグリス・ユーフラテス川が流れるメソポタミアの地。石油資源が豊富。', loc:'西アジア' },
+    { id:'iran', iso:'364', name:'イラン', kana:'いらん', region:'asia', lon:53.6, lat:32.4, note:'シーア派のイスラム教国。ペルシャ湾沿岸に石油・天然ガスが豊富。', loc:'西アジア' },
+    { id:'kuwait', iso:'414', name:'クウェート', kana:'くうぇーと', region:'asia', lon:47.5, lat:29.3, note:'ペルシャ湾奥に位置する産油国。', loc:'イラク・サウジ間' },
+    { id:'qatar', iso:'634', name:'カタール', kana:'かたーる', region:'asia', lon:51.2, lat:25.3, note:'世界有数の天然ガス（LNG）輸出国。', loc:'ペルシャ湾岸の半島' },
+    { id:'saudi_arabia', iso:'682', name:'サウジアラビア', kana:'さうじあらびあ', region:'asia', lon:45.0, lat:23.8, note:'アラビア半島の大部分を占める世界最大級の産油国。メッカを擁する。', loc:'アラビア半島' },
+    { id:'uae', iso:'784', name:'アラブ首長国連邦（UAE）', kana:'あらぶしゅちょうこくれんぽう', region:'asia', lon:54.0, lat:24.2, note:'ドバイ・アブダビを中心に国際金融・観光・ハブ空港が発展。', loc:'アラビア半島東部' },
+    { id:'afghanistan', iso:'004', name:'アフガニスタン', kana:'あふがにすたん', region:'asia', lon:67.7, lat:33.9, note:'ヒンドゥークシュ山脈を抱える内陸国。', loc:'中央・南アジアの境' },
+    { id:'uzbekistan', iso:'860', name:'ウズベキスタン', kana:'うずべきすたん', region:'asia', lon:64.5, lat:41.3, note:'二重内陸国。アムダリヤ川などの灌漑による綿花栽培が盛ん。', loc:'中央アジア' },
+    { id:'kazakhstan', iso:'398', name:'カザフスタン', kana:'かざふすたん', region:'asia', lon:66.9, lat:48.0, note:'世界最大の内陸国。ステップ気候が広がり小麦や石油・ウランを産出。', loc:'中央アジア北部' },
+
+    // ヨーロッパ (30)
+    { id:'iceland', iso:'352', name:'アイスランド', kana:'あいすらんど', region:'europe', lon:-19.0, lat:64.9, note:'北大西洋の海嶺（広がる境界）上に位置する火山島。地熱・水力発電が100%近い。', loc:'北大西洋の島国' },
+    { id:'ireland', iso:'372', name:'アイルランド', kana:'あいるらんど', region:'europe', lon:-8.2, lat:53.4, note:'アイルランド島の大半を占める「エメラルドの島」。外資系IT・製薬企業の誘致で成長。', loc:'イギリス西隣' },
+    { id:'uk', iso:'826', name:'イギリス', kana:'いぎりす', region:'europe', lon:-2.5, lat:54.5, note:'グレートブリテン島と北アイルランドからなる島国。北海油田や金融業（ロンドン）が発展。', loc:'西ヨーロッパ北西' },
+    { id:'norway', iso:'578', name:'ノルウェー', kana:'のるうぇー', region:'europe', lon:9.5, lat:62.5, note:'フィヨルド海岸が発達。水力発電が主力で、北海油田・天然ガスを輸出。', loc:'スカンジナビア半島西岸' },
+    { id:'sweden', iso:'752', name:'スウェーデン', kana:'すうぇーでん', region:'europe', lon:16.0, lat:62.0, note:'キルナなどの鉄鉱石資源や林業・機械工業が発展。高福祉国家。', loc:'スカンジナビア半島東側' },
+    { id:'finland', iso:'246', name:'フィンランド', kana:'ふぃんらんど', region:'europe', lon:25.7, lat:63.5, note:'「森と湖の国」。パルプ・製紙業やICT産業が盛ん。', loc:'北欧東部' },
+    { id:'denmark', iso:'208', name:'デンマーク', kana:'でんまーく', region:'europe', lon:9.5, lat:56.0, note:'ユトランド半島に位置。酪農・養豚や風力発電が盛ん。', loc:'ドイツ北隣' },
+    { id:'netherlands', iso:'528', name:'オランダ', kana:'おらんだ', region:'europe', lon:5.3, lat:52.2, note:'ポルダー（干拓地）での酪農・園芸農業が盛ん。ユーロポート（ロッテルダム）を擁する。', loc:'北海沿岸' },
+    { id:'germany', iso:'276', name:'ドイツ', kana:'どいつ', region:'europe', lon:10.4, lat:51.1, note:'EU最大の経済国。ルール工業地域などを中心に自動車・機械工業が発展。', loc:'中央ヨーロッパ' },
+    { id:'belgium', iso:'056', name:'ベルギー', kana:'べるぎー', region:'europe', lon:4.5, lat:50.5, note:'オランダ語圏とフランス語圏に分かれる。EU本部（ブリュッセル）を置く。', loc:'オランダ南隣' },
+    { id:'france', iso:'250', name:'フランス', kana:'ふらんす', region:'europe', lon:2.2, lat:46.2, note:'EU最大の農業国（小麦・ワイン）。原子力発電の比率が非常に高い。', loc:'西ヨーロッパ' },
+    { id:'spain', iso:'724', name:'スペイン', kana:'すぺいん', region:'europe', lon:-3.7, lat:40.4, note:'イベリア半島の大半を占める。オリーブやオレンジなどの地中海式農業が盛ん。', loc:'イベリア半島' },
+    { id:'portugal', iso:'620', name:'ポルトガル', kana:'ぽるとがる', region:'europe', lon:-8.2, lat:39.4, note:'イベリア半島西岸に位置。コルクやワインの生産で知られる。', loc:'スペイン西隣' },
+    { id:'switzerland', iso:'756', name:'スイス', kana:'すいす', region:'europe', lon:8.2, lat:46.8, note:'アルプス山脈に囲まれた永世中立国。精密機械・金融・観光が盛ん。', loc:'アルプス山中' },
+    { id:'italy', iso:'380', name:'イタリア', kana:'いたりあ', region:'europe', lon:12.5, lat:42.8, note:'長靴形の半島国。北部は工業（ミラノ等）、南部は地中海式農業が中心。', loc:'地中海中央' },
+    { id:'slovenia', iso:'705', name:'スロベニア', kana:'すろべにあ', region:'europe', lon:14.9, lat:46.1, note:'旧ユーゴスラビアから独立。アルプスとアドリア海に接する。', loc:'イタリア北東' },
+    { id:'croatia', iso:'191', name:'クロアチア', kana:'くろあちあ', region:'europe', lon:16.2, lat:45.1, note:'アドリア海沿いに美しい海岸線を持ち観光業が盛ん。', loc:'バルカン半島北西' },
+    { id:'austria', iso:'040', name:'オーストリア', kana:'おーすとりあ', region:'europe', lon:14.5, lat:47.5, note:'ドナウ川流域とアルプス山脈からなる内陸国。', loc:'ドイツ南東' },
+    { id:'czechia', iso:'203', name:'チェコ', kana:'ちぇこ', region:'europe', lon:15.5, lat:49.8, note:'旧チェコスロバキアの西部。自動車・機械工業が発展。', loc:'ドイツ東隣' },
+    { id:'hungary', iso:'348', name:'ハンガリー', kana:'はんがりー', region:'europe', lon:19.5, lat:47.1, note:'ハンガリー盆地に広がる内陸国。アジア系のマジャール人が多数。', loc:'中央ヨーロッパ東部' },
+    { id:'poland', iso:'616', name:'ポーランド', kana:'ぽーらんど', region:'europe', lon:19.1, lat:51.9, note:'石炭産出が豊富で、近年はEU向けの組立工場が集積。', loc:'ドイツ東隣' },
+    { id:'estonia', iso:'233', name:'エストニア', kana:'えすとにあ', region:'europe', lon:25.0, lat:58.6, note:'バルト三国の最北。IT電子政府が進んでいる。', loc:'バルト海東岸' },
+    { id:'latvia', iso:'428', name:'ラトビア', kana:'らとびあ', region:'europe', lon:24.6, lat:56.8, note:'バルト三国の中央。首都リガはバルト海の重要港。', loc:'バルト海東岸' },
+    { id:'lithuania', iso:'440', name:'リトアニア', kana:'りとあにあ', region:'europe', lon:23.9, lat:55.1, note:'バルト三国の最南。', loc:'バルト海東岸' },
+    { id:'ukraine', iso:'804', name:'ウクライナ', kana:'うくらいな', region:'europe', lon:31.2, lat:48.4, note:'チェルノーゼム（黒土）が広がる世界有数の穀倉地帯。', loc:'東ヨーロッパ' },
+    { id:'romania', iso:'642', name:'ルーマニア', kana:'るーまにあ', region:'europe', lon:24.9, lat:45.9, note:'黒海に面するラテン系の国。ドナウ川下流の平野が広がる。', loc:'バルカン半島北東' },
+    { id:'bulgaria', iso:'100', name:'ブルガリア', kana:'ぶるがりあ', region:'europe', lon:25.4, lat:42.7, note:'バラ油やヨーグルトの生産で知られる。', loc:'バルカン半島東部' },
+    { id:'serbia', iso:'688', name:'セルビア', kana:'せるびあ', region:'europe', lon:21.0, lat:44.0, note:'旧ユーゴスラビアの中心だった内陸国。', loc:'バルカン半島中央' },
+    { id:'greece', iso:'300', name:'ギリシャ', kana:'ぎりしゃ', region:'europe', lon:22.0, lat:39.2, note:'エーゲ海に多くの島々を持つ。海運業や観光業、オリーブ栽培が盛ん。', loc:'バルカン半島南端' },
+    { id:'russia', iso:'643', name:'ロシア', kana:'ろしあ', region:'europe', lon:90.0, lat:62.0, note:'世界最大の面積。石油・天然ガス・レアメタルなど資源が極めて豊富。', loc:'ユーラシア大陸北部' },
+
+    // アフリカ (24)
+    { id:'morocco', iso:'504', name:'モロッコ', kana:'もろっこ', region:'africa', lon:-7.1, lat:31.8, note:'ジブラルタル海峡を挟んでスペインに近接。リン鉱石の産出が世界有数。', loc:'北アフリカ西端' },
+    { id:'algeria', iso:'012', name:'アルジェリア', kana:'あるじぇりあ', region:'africa', lon:2.6, lat:28.0, note:'アフリカ最大の面積。サハラ砂漠に石油・天然ガスが豊富。', loc:'北アフリカ' },
+    { id:'tunisia', iso:'788', name:'チュニジア', kana:'ちゅにじあ', region:'africa', lon:9.5, lat:34.0, note:'地中海に面する北アフリカの国。オリーブ栽培や観光業が盛ん。', loc:'アルジェリア・リビア間' },
+    { id:'libya', iso:'434', name:'リビア', kana:'りびあ', region:'africa', lon:17.2, lat:26.3, note:'サハラ砂漠に広がる産油国。ヨーロッパへ石油を輸出。', loc:'北アフリカ' },
+    { id:'egypt', iso:'818', name:'エジプト', kana:'えじぷと', region:'africa', lon:30.8, lat:26.8, note:'ナイル川流域に人口が集中。スエズ運河は国際航路の要衝。', loc:'北アフリカ東端' },
+    { id:'senegal', iso:'686', name:'セネガル', kana:'せねがる', region:'africa', lon:-14.4, lat:14.5, note:'アフリカ最西端に位置。ラッカセイの生産が盛ん。', loc:'西アフリカ西岸' },
+    { id:'guinea', iso:'324', name:'ギニア', kana:'ぎにあ', region:'africa', lon:-10.9, lat:10.5, note:'ボーキサイトの世界有数の産出国。', loc:'西アフリカ' },
+    { id:'liberia', iso:'430', name:'リベリア', kana:'りべりあ', region:'africa', lon:-9.4, lat:6.4, note:'便宜置籍船の国として知られる。', loc:'西アフリカ南岸' },
+    { id:'cote_divoire', iso:'384', name:'コートジボワール', kana:'こーとじぼわーる', region:'africa', lon:-5.5, lat:7.5, note:'カカオ豆の生産量が世界一。', loc:'ギニア湾岸' },
+    { id:'ghana', iso:'288', name:'ガーナ', kana:'がーな', region:'africa', lon:-1.0, lat:7.9, note:'カカオ豆や金の産出で知られる。', loc:'ギニア湾岸' },
+    { id:'nigeria', iso:'566', name:'ナイジェリア', kana:'ないじぇりあ', region:'africa', lon:8.7, lat:9.1, note:'アフリカ最大の人口と産油量を誇る。', loc:'西アフリカ東部' },
+    { id:'sudan', iso:'729', name:'スーダン', kana:'すーだん', region:'africa', lon:30.2, lat:15.5, note:'ナイル川中流域に位置。砂漠とサバナが広がる。', loc:'北東アフリカ' },
+    { id:'south_sudan', iso:'728', name:'南スーダン', kana:'みなみすーだん', region:'africa', lon:31.3, lat:6.9, note:'2011年にスーダンから独立した内陸国。', loc:'東アフリカ' },
+    { id:'ethiopia', iso:'231', name:'エチオピア', kana:'えちおぴあ', region:'africa', lon:40.5, lat:9.1, note:'エチオピア高原に位置するコーヒーの原産地。キリスト教徒も多い。', loc:'東アフリカ' },
+    { id:'kenya', iso:'404', name:'ケニア', kana:'けにあ', region:'africa', lon:37.9, lat:0.0, note:'赤道直下だが高原のため冷涼。茶・切り花の栽培やサファリ観光が盛ん。', loc:'東アフリカ' },
+    { id:'somalia', iso:'706', name:'ソマリア', kana:'そまりあ', region:'africa', lon:46.2, lat:5.1, note:'「アフリカの角」に位置する。', loc:'アフリカ東部先端' },
+    { id:'rwanda', iso:'646', name:'ルワンダ', kana:'るわんだ', region:'africa', lon:29.9, lat:-1.9, note:'「千の丘の国」と呼ばれる内陸国。近年はICT立国を目指す。', loc:'中央アフリカ東部' },
+    { id:'drc', iso:'180', name:'コンゴ民主共和国', kana:'こんごみんしゅきょうわこく', region:'africa', lon:23.6, lat:-4.0, note:'コンゴ川流域に熱帯雨林が広がる。コバルト・銅などの希少資源が豊富。', loc:'中央アフリカ' },
+    { id:'angola', iso:'024', name:'アンゴラ', kana:'あんごら', region:'africa', lon:17.9, lat:-11.2, note:'石油・ダイヤモンドを産出。旧ポルトガル領。', loc:'アフリカ南西部' },
+    { id:'zambia', iso:'894', name:'ザンビア', kana:'ざんびあ', region:'africa', lon:27.8, lat:-13.1, note:'カッパーベルトと呼ばれる世界有数の銅産出地を持つ内陸国。', loc:'南部アフリカ' },
+    { id:'botswana', iso:'072', name:'ボツワナ', kana:'ぼつわな', region:'africa', lon:24.7, lat:-22.3, note:'カラハリ砂漠に位置。ダイヤモンド輸出で経済成長した内陸国。', loc:'南部アフリカ' },
+    { id:'namibia', iso:'516', name:'ナミビア', kana:'なみびあ', region:'africa', lon:18.5, lat:-22.9, note:'大西洋岸にナミブ砂漠（海岸砂漠）が広がる。ウランやダイヤモンドを産出。', loc:'南部アフリカ西岸' },
+    { id:'south_africa', iso:'710', name:'南アフリカ', kana:'みなみあふりか', region:'africa', lon:22.9, lat:-30.5, note:'金・プラチナ・レアメタルが豊富な資源国。BRICS加盟国。', loc:'アフリカ最南端' },
+    { id:'madagascar', iso:'450', name:'マダガスカル', kana:'まだがすかる', region:'africa', lon:46.8, lat:-18.8, note:'独自の動植物が生息する大きな島国。バニラの生産が盛ん。', loc:'アフリカ南東のインド洋' },
+
+    // 北アメリカ (8)
+    { id:'usa', iso:'840', name:'アメリカ合衆国', kana:'あめりかがっしゅうこく', region:'north_america', lon:-98.5, lat:39.8, note:'世界最大の経済大国。適地適作の大規模農業とシリコンバレーなどの先端産業が発展。', loc:'北アメリカ中央' },
+    { id:'canada', iso:'124', name:'カナダ', kana:'かなだ', region:'north_america', lon:-106.3, lat:56.1, note:'世界第2位の面積。水力発電（アルミ精錬）や小麦・林業・石油資源が豊富。', loc:'北アメリカ北部' },
+    { id:'mexico', iso:'484', name:'メキシコ', kana:'めきしこ', region:'north_america', lon:-102.5, lat:23.6, note:'USMCA加盟国。マキラドーラ（保税加工区）での自動車・電機工業や銀・石油を産出。', loc:'北アメリカ南部' },
+    { id:'cuba', iso:'192', name:'キューバ', kana:'きゅーば', region:'north_america', lon:-77.8, lat:21.5, note:'カリブ海最大の島国。サトウキビ栽培やニッケル産出が知られる。', loc:'カリブ海' },
+    { id:'jamaica', iso:'388', name:'ジャマイカ', kana:'じゃまいか', region:'north_america', lon:-77.3, lat:18.1, note:'ボーキサイト産出やコーヒー（ブルーマウンテン）で有名。', loc:'キューバ南の島国' },
+    { id:'panama', iso:'591', name:'パナマ', kana:'ぱなま', region:'north_america', lon:-80.8, lat:8.5, note:'太平洋と大西洋（カリブ海）を結ぶパナマ運河を擁する。', loc:'中央アメリカ南端' },
+    { id:'costa_rica', iso:'188', name:'コスタリカ', kana:'こすたりか', region:'north_america', lon:-83.8, lat:9.7, note:'軍隊を持たない国として知られる。コーヒーやエコツーリズムが盛ん。', loc:'パナマ北西' },
+    { id:'haiti', iso:'332', name:'ハイチ', kana:'はいち', region:'north_america', lon:-72.3, lat:19.0, note:'イスパニョーラ島西部に位置するフランス語圏の国。', loc:'カリブ海' },
+
+    // 南アメリカ (8)
+    { id:'brazil', iso:'076', name:'ブラジル', kana:'ぶらじる', region:'south_america', lon:-51.9, lat:-14.2, note:'南米最大の国でポルトガル語圏。コーヒー・大豆・鉄鉱石・バイオエタノールが盛ん。', loc:'南アメリカ東部' },
+    { id:'colombia', iso:'170', name:'コロンビア', kana:'ころんびあ', region:'south_america', lon:-74.3, lat:4.6, note:'アンデス山脈の斜面でのコーヒー栽培や石炭・原油の輸出が盛ん。', loc:'南アメリカ北西' },
+    { id:'venezuela', iso:'862', name:'ベネズエラ', kana:'べねずえら', region:'south_america', lon:-66.6, lat:6.4, note:'世界最大級の原油埋蔵量を誇るOPEC加盟国。', loc:'南アメリカ北部' },
+    { id:'ecuador', iso:'218', name:'エクアドル', kana:'えくあどる', region:'south_america', lon:-78.2, lat:-1.8, note:'赤道直下に位置し、バナナの輸出やガラパゴス諸島で知られる。', loc:'南アメリカ北西岸' },
+    { id:'peru', iso:'604', name:'ペルー', kana:'ぺるー', region:'south_america', lon:-75.0, lat:-9.2, note:'アンデス山脈とインカ帝国遺跡を持つ。銅・亜鉛などの鉱産資源や漁業が盛ん。', loc:'南アメリカ西岸' },
+    { id:'chile', iso:'152', name:'チリ', kana:'ちり', region:'south_america', lon:-71.5, lat:-35.7, note:'南北に極めて細長い国。銅の産出量が世界一。サケ・ワインの輸出も盛ん。', loc:'南アメリカ南西岸' },
+    { id:'argentina', iso:'032', name:'アルゼンチン', kana:'あるぜんちん', region:'south_america', lon:-63.6, lat:-38.4, note:'パンパと呼ばれる草原地帯で小麦・トウモロコシ栽培や肉牛放牧が盛ん。', loc:'南アメリカ南部' },
+    { id:'uruguay', iso:'858', name:'ウルグアイ', kana:'うるぐあい', region:'south_america', lon:-55.8, lat:-32.5, note:'アルゼンチン・ブラジル間の小国。牧畜（牛肉・羊毛）が主要産業。', loc:'ラプラタ川東岸' },
+
+    // オセアニア (4)
+    { id:'australia', iso:'036', name:'オーストラリア', kana:'おーすとらりあ', region:'oceania', lon:133.8, lat:-25.3, note:'乾燥地帯が広がる資源大国。鉄鉱石・石炭・LNG・羊毛・肉牛の輸出が盛ん。', loc:'オセアニア' },
+    { id:'new_zealand', iso:'554', name:'ニュージーランド', kana:'にゅーじーらんど', region:'oceania', lon:172.5, lat:-41.0, note:'酪農・羊の放牧が盛んな農業国。地熱・水力発電の比率が高い。', loc:'オーストラリア南東' },
+    { id:'new_caledonia', iso:'540', name:'ニューカレドニア', kana:'にゅーかれどにあ', region:'oceania', lon:165.6, lat:-21.3, note:'フランス領の島。ニッケルの世界有数の産出地。', loc:'オーストラリア北東' },
+    { id:'fiji', iso:'242', name:'フィジー', kana:'ふぃじー', region:'oceania', lon:178.0, lat:-17.7, note:'南太平洋の交通の要衝。サトウキビ栽培や観光業が盛ん。', loc:'南太平洋' }
+  ];
+
+  const REGION_NAMES = {
+    asia: 'アジア', europe: 'ヨーロッパ', africa: 'アフリカ',
+    north_america: '北アメリカ', south_america: '南アメリカ',
+    oceania: 'オセアニア', all: '全地域'
+  };
+  const AI_ELIGIBLE_MODES = new Set(['map', 'choice', 'input']);
+  const STORAGE_KEY = 'sekaichizu_ud_v2';
+  const AUTH_USER_KEY = 'sekaichizu_auth_user_v1';
+  const AUTH_BACKUP_KEY = 'sekaichizu_cloud_backup_v1';
+
+  let currentUser = null;
+  let settings = { saveHistory: true, showMapColors: true, mapRetry: true, choiceRetry: true, inputRetry: true, reviewOriginalMode: true, studyTapLabel: true };
+  let historyData = { progress: {}, wrongIds: {}, wrongModes: {}, wrongRegions: {} };
+
+  let currentMode = 'map', currentRegion = 'all', activeQuestionMode = 'map', activeQuestionRegion = 'all';
+  let isQuizActive = false, pool = [], queue = [], currentIndex = 0, correctCount = 0, streak = 0, currentCountry = null;
+  let mapAttempts = 0, selectedCountryId = null, wrong1CountryId = null, countryStates = {}, answeredCurrent = false;
+  let currentChoices = [], selectedChoiceId = null, choiceAttempts = 0, wrongChoiceIds = new Set(), inputAttempts = 0, studySelectedId = null;
+
+  const MAP_W = 1000, MAP_H = 500, LAT_MAX = 80, LAT_MIN = -75;
+  let mapProjection = null, viewBox = { x: 0, y: 0, w: 1000, h: 500 }, isPanning = false, panStart = { x: 0, y: 0, vx: 0, vy: 0 };
+
+  function loadAuthUser() {
+    try { const raw = localStorage.getItem(AUTH_USER_KEY); if (raw) currentUser = JSON.parse(raw); } catch (e) {}
+  }
+  function saveBackup() {
+    if (!currentUser) return;
+    try { localStorage.setItem(AUTH_BACKUP_KEY, JSON.stringify({ provider: currentUser.provider, historyData, updatedAt: Date.now() })); } catch (e) {}
+  }
+  function updateLoginUI() {
+    const statusText = $('menu-login-status');
+    const box = $('login-status-box');
+    const btns = $('login-buttons-area');
+    const acts = $('login-actions-area');
+    if (currentUser) {
+      if (statusText) statusText.textContent = `${currentUser.provider} >`;
+      if (box) { box.style.display = 'block'; box.textContent = `${currentUser.provider}アカウントでログイン中（自動バックアップ有効）`; }
+      if (btns) btns.style.display = 'none';
+      if (acts) acts.style.display = 'flex';
+    } else {
+      if (statusText) statusText.textContent = '未ログイン >';
+      if (box) box.style.display = 'none';
+      if (btns) btns.style.display = 'block';
+      if (acts) acts.style.display = 'none';
+    }
+  }
+  function loadStorage() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed.settings) settings = { ...settings, ...parsed.settings };
+        if (parsed.historyData) historyData = { ...historyData, ...parsed.historyData };
+        if (!historyData.wrongModes) historyData.wrongModes = {};
+        if (!historyData.wrongRegions) historyData.wrongRegions = {};
+      }
+    } catch (e) {}
+  }
+  function saveStorage() {
+    if (!settings.saveHistory) return;
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ settings, historyData })); saveBackup(); } catch (e) {}
+  }
+
+  function getRegionCountries(region) { return region === 'all' ? COUNTRIES.slice() : COUNTRIES.filter(c => c.region === region); }
+  function toHiragana(str) { return (str || '').replace(/[\u30a1-\u30f6]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0x60)).replace(/[\s　・()（）]/g, '').toLowerCase(); }
+  function shuffle(arr) { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+  function millerRawY(latDeg) { return 1.25 * Math.log(Math.tan(Math.PI / 4 + 0.4 * (Math.max(LAT_MIN, Math.min(LAT_MAX, latDeg)) * Math.PI) / 180)); }
+  const MILLER_Y_MAX = millerRawY(LAT_MAX), MILLER_Y_MIN = millerRawY(LAT_MIN);
+  function projectMiller(lon, lat) { return { x: ((lon + 180) / 360) * MAP_W, y: ((MILLER_Y_MAX - millerRawY(lat)) / (MILLER_Y_MAX - MILLER_Y_MIN)) * MAP_H }; }
+  function projectCountry(lon, lat) { if (mapProjection) { const pt = mapProjection([lon, lat]); if (pt) return { x: pt[0], y: pt[1] }; } return projectMiller(lon, lat); }
+
+  function recordWrong(id, mode = currentMode, region = currentRegion) {
+    if (!settings.saveHistory) return;
+    historyData.wrongIds[id] = (historyData.wrongIds[id] || 0) + 1;
+    if (mode === 'map' || mode === 'choice' || mode === 'input') historyData.wrongModes[id] = mode;
+    historyData.wrongRegions[id] = region || 'all';
+    saveStorage();
+  }
+  function saveCurrentProgress() {
+    if (!isQuizActive || currentMode === 'study') return;
+    historyData.progress[`${currentMode}__${currentRegion}`] = { queueIds: queue.map(c => c.id), currentIndex, correctCount, streak, countryStates: { ...countryStates }, answeredCurrent };
+    saveStorage();
+  }
+  function updateHeaderBadges() {
+    const prog = $('badge-progress'), corr = $('badge-correct'), strk = $('badge-streak');
+    const barTrack = $('map-progress-track'), barFill = $('map-progress-fill');
+    if (!isQuizActive || currentMode === 'study') {
+      prog.style.display = 'none'; corr.style.display = 'none'; strk.classList.remove('show');
+      if (barTrack) barTrack.style.display = 'none';
+      return;
+    }
+    const total = queue.length, done = Math.min(currentIndex + (answeredCurrent ? 1 : 0), total);
+    prog.style.display = 'inline-flex'; corr.style.display = 'inline-flex';
+    prog.textContent = `進捗: ${done} / ${total}`;
+    corr.textContent = `正解: ${correctCount}`;
+    if (streak >= 2) { strk.textContent = `${streak}連続`; strk.classList.add('show'); } else strk.classList.remove('show');
+    if (barTrack && barFill) { barTrack.style.display = 'block'; barFill.style.width = `${total > 0 ? Math.round((done / total) * 100) : 0}%`; }
+  }
+
+  async function buildMap() {
+    const svgNS = 'http://www.w3.org/2000/svg';
+    const el = (tag, attrs = {}) => { const n = document.createElementNS(svgNS, tag); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); return n; };
+    const gridLayer = $('grid-layer'), continentsLayer = $('continents-layer'), countriesLayer = $('countries-layer');
+    gridLayer.innerHTML = ''; continentsLayer.innerHTML = ''; countriesLayer.innerHTML = '';
+    for (let lon = -180; lon <= 180; lon += 30) {
+      const p1 = projectMiller(lon, LAT_MAX), p2 = projectMiller(lon, LAT_MIN);
+      gridLayer.appendChild(el('line', { x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y, stroke: lon === 0 ? '#64748b' : '#cbd5e1', 'stroke-width': lon === 0 ? 0.9 : 0.6 }));
+      if (lon > -180 && lon < 180) { const lbl = el('text', { x: p1.x, y: 12, class: 'grid-label', 'text-anchor': 'middle' }); lbl.textContent = `${Math.abs(lon)}°`; gridLayer.appendChild(lbl); }
+    }
+    [{ lat: 0, label: '赤道' }, { lat: 23.4, label: '北回帰線' }, { lat: -23.4, label: '南回帰線' }].forEach(info => {
+      const p1 = projectMiller(-180, info.lat), p2 = projectMiller(180, info.lat);
+      gridLayer.appendChild(el('line', { x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y, stroke: '#94a3b8', 'stroke-width': 0.6, 'stroke-dasharray': info.lat === 0 ? '' : '4,3' }));
+      const lbl = el('text', { x: 8, y: p1.y - 3, class: 'grid-label' }); lbl.textContent = info.label; gridLayer.appendChild(lbl);
+    });
+    try {
+      const res = await fetch('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json');
+      const world = await res.json();
+      const geo = topojson.feature(world, world.objects.countries);
+      const proj = d3.geoProjection((lam, phi) => [lam, 1.25 * Math.log(Math.tan(Math.PI / 4 + 0.4 * Math.max(-1.4, Math.min(1.4, phi))))]).fitExtent([[0, 14], [MAP_W, MAP_H - 10]], geo);
+      mapProjection = proj;
+      const pathGen = d3.geoPath(proj);
+      const isoToCountry = new Map(COUNTRIES.map(c => [c.iso, c]));
+      const renderedIds = new Set();
+      geo.features.forEach(f => {
+        const iso = String(f.id).padStart(3, '0'), c = isoToCountry.get(iso), d = pathGen(f);
+        if (!d) return;
+        if (!c || c.pin) { continentsLayer.appendChild(el('path', { d, class: 'continent-bg' })); return; }
+        renderedIds.add(c.id);
+        const g = el('g', { class: 'country-node', 'data-id': c.id });
+        g.appendChild(el('path', { d, class: 'country-shape' }));
+        const pos = projectCountry(c.lon, c.lat);
+        const lbl = el('text', { x: pos.x.toFixed(1), y: (pos.y + 3).toFixed(1), class: 'country-label' });
+        lbl.textContent = c.name; g.appendChild(lbl);
+        g.addEventListener('click', () => onCountryTap(c.id));
+        countriesLayer.appendChild(g);
+      });
+      COUNTRIES.forEach(c => {
+        if (renderedIds.has(c.id)) return;
+        const pos = projectCountry(c.lon, c.lat);
+        const g = el('g', { class: 'country-node', 'data-id': c.id });
+        g.appendChild(el('circle', { cx: pos.x.toFixed(1), cy: pos.y.toFixed(1), r: 3.4, class: 'country-shape' }));
+        const lbl = el('text', { x: pos.x.toFixed(1), y: (pos.y - 6).toFixed(1), class: 'country-label' });
+        lbl.textContent = c.name; g.appendChild(lbl);
+        g.addEventListener('click', () => onCountryTap(c.id));
+        countriesLayer.appendChild(g);
+      });
+      updateMapClasses();
+    } catch (e) {
+      $('map-overlay').textContent = '地図データの読み込みに失敗しました。通信環境をご確認ください。';
+      $('map-overlay').classList.add('show');
+    }
+  }
+
+  function applyViewBox() {
+    viewBox.w = Math.max(140, Math.min(MAP_W, viewBox.w));
+    viewBox.h = viewBox.w * (MAP_H / MAP_W);
+    viewBox.x = Math.max(0, Math.min(MAP_W - viewBox.w, viewBox.x));
+    viewBox.y = Math.max(0, Math.min(MAP_H - viewBox.h, viewBox.y));
+    $('world-svg').setAttribute('viewBox', `${viewBox.x} ${viewBox.y} ${viewBox.w} ${viewBox.h}`);
+  }
+  function focusRegion(region) {
+    const presets = {
+      all: { x: 0, y: 0, w: 1000, h: 500 },
+      asia: { x: 515, y: 100, w: 420, h: 210 },
+      europe: { x: 410, y: 20, w: 320, h: 160 },
+      africa: { x: 320, y: 130, w: 420, h: 210 },
+      north_america: { x: 30, y: 25, w: 400, h: 200 },
+      south_america: { x: 110, y: 195, w: 460, h: 230 },
+      oceania: { x: 720, y: 245, w: 280, h: 140 }
+    };
+    viewBox = { ...(presets[region] || presets.all) };
+    applyViewBox();
+  }
+  function updateMapClasses() {
+    const targetRegion = currentMode === 'review' ? activeQuestionRegion : currentRegion;
+    document.querySelectorAll('.country-node').forEach(node => {
+      const id = node.dataset.id, c = COUNTRIES.find(x => x.id === id);
+      node.classList.remove('dimmed', 'state-selected', 'state-wrong1', 'state-correct1', 'state-correct2', 'state-incorrect', 'state-blink', 'force-label');
+      if (targetRegion !== 'all' && (!c || c.region !== targetRegion)) node.classList.add('dimmed');
+      if (currentMode === 'study') {
+        if (id === studySelectedId) { node.classList.add('state-selected'); if (settings.studyTapLabel) node.classList.add('force-label'); }
+      } else if (activeQuestionMode === 'map') {
+        if (settings.showMapColors && countryStates[id]) node.classList.add(countryStates[id]);
+        if (id === wrong1CountryId) node.classList.add('state-wrong1');
+        if (id === selectedCountryId) node.classList.add('state-selected');
+        if (answeredCurrent && currentCountry && id === currentCountry.id) node.classList.add('force-label');
+      } else {
+        if (countryStates[id]) node.classList.add(countryStates[id]);
+        if (currentCountry && id === currentCountry.id && !answeredCurrent) node.classList.add('state-blink');
+        if (answeredCurrent && currentCountry && id === currentCountry.id) node.classList.add('force-label');
+      }
+    });
+  }
+  function onCountryTap(id) {
+    if (!isQuizActive) return;
+    if (currentMode === 'study') { studySelectedId = (studySelectedId === id) ? null : id; updateMapClasses(); renderStudyPanel(); }
+    else if (activeQuestionMode === 'map' && !answeredCurrent && id !== wrong1CountryId) { selectedCountryId = (selectedCountryId === id) ? null : id; updateMapClasses(); renderMapPanel(); }
+  }
+  function confirmMapPick() {
+    if (!selectedCountryId || answeredCurrent || !currentCountry) return;
+    if (selectedCountryId === currentCountry.id) {
+      answeredCurrent = true; const isFirst = mapAttempts === 0;
+      if (isFirst) { correctCount++; countryStates[currentCountry.id] = 'state-correct1'; } else countryStates[currentCountry.id] = 'state-correct2';
+      streak++; wrong1CountryId = null; selectedCountryId = null;
+      updateMapClasses(); updateHeaderBadges(); saveCurrentProgress(); renderMapPanel({ isCorrect: true, isFirst });
+    } else {
+      mapAttempts++;
+      if (settings.mapRetry && mapAttempts === 1) { wrong1CountryId = selectedCountryId; selectedCountryId = null; updateMapClasses(); renderMapPanel(); }
+      else {
+        answeredCurrent = true; streak = 0; recordWrong(currentCountry.id, 'map', activeQuestionRegion);
+        const pickedName = COUNTRIES.find(c => c.id === selectedCountryId)?.name || '';
+        countryStates[currentCountry.id] = 'state-incorrect'; wrong1CountryId = null; selectedCountryId = null;
+        updateMapClasses(); updateHeaderBadges(); saveCurrentProgress(); renderMapPanel({ isCorrect: false, pickedName });
+      }
+    }
+  }
+
+  function renderStudyPanel() {
+    const c = studySelectedId ? COUNTRIES.find(x => x.id === studySelectedId) : null;
+    $('side-panel').innerHTML = `<div class="panel-header"><span class="mode-badge">学習モード</span><span class="target-count">対象: ${pool.length}か国・地域</span></div>
+      ${c ? `<div class="info-box" style="border-color:var(--primary); background:var(--primary-light);"><strong>${c.name}</strong><br>${c.note}<div class="explanation-meta">${c.loc}</div></div>` : '<div class="prompt-sub">国名または地図をタップして位置・解説を確認</div>'}
+      <div class="study-list">${pool.map(item => `<button class="country-btn ${item.id === studySelectedId ? 'active' : ''}" data-id="${item.id}">${item.name}</button>`).join('')}</div>`;
+    $('side-panel').querySelectorAll('.country-btn').forEach(btn => { btn.onclick = () => { studySelectedId = btn.dataset.id; updateMapClasses(); renderStudyPanel(); }; });
+  }
+  function renderMapPanel(resultObj = null) {
+    let bodyHtml = '';
+    if (resultObj) {
+      const cls = resultObj.isCorrect ? (resultObj.isFirst ? 'correct' : 'correct2') : 'incorrect';
+      bodyHtml = `<div class="result-card ${cls}"><div class="result-title"><span class="pill-tag ${resultObj.isCorrect ? (resultObj.isFirst ? 'pill-correct' : 'pill-correct2') : 'pill-incorrect'}">${resultObj.isCorrect ? '正解' : '不正解'}</span></div>
+        <div class="result-detail">${resultObj.isCorrect ? `正解：「${currentCountry.name}」` : `選択：「${resultObj.pickedName}」 → 正解：「${currentCountry.name}」`}</div>
+        <div class="explanation-box">${currentCountry.note}<div class="explanation-meta">${currentCountry.loc}</div></div>
+        <button class="btn-dark" id="btn-next-q">次の問題へ →</button></div>`;
+    } else if (selectedCountryId) {
+      bodyHtml = `<div class="confirm-box"><div class="confirm-top"><span>黄色で選択中の場所で確定しますか？</span><button class="link-reset" id="btn-reset-pick">選び直す</button></div><button class="btn-primary" id="btn-confirm-pick">この場所で確定する</button></div>`;
+    } else bodyHtml = `<div class="info-box">白地図から該当する位置をタップして選択してください</div>`;
+    const hintHtml = (!resultObj && wrong1CountryId) ? `<div class="hint-wrong1">不正解です。青い場所と異なる位置をもう一度タップしてください。</div>` : '';
+    $('side-panel').innerHTML = `<div class="panel-header"><span class="mode-badge">${currentMode === 'review' ? '誤答復習' : `第${currentIndex + 1}問`}</span><span class="target-count">対象: ${queue.length}か国</span></div>
+      <div class="prompt-sub">${REGION_NAMES[activeQuestionRegion]}表示で出題中</div><div class="prompt-main"><span class="prompt-country">${currentCountry.name}</span> をタップせよ</div>${bodyHtml}${hintHtml}`;
+    if ($('btn-reset-pick')) $('btn-reset-pick').onclick = () => { selectedCountryId = null; updateMapClasses(); renderMapPanel(); };
+    if ($('btn-confirm-pick')) $('btn-confirm-pick').onclick = confirmMapPick;
+    if ($('btn-next-q')) $('btn-next-q').onclick = () => loadQuestion(currentIndex + 1);
+  }
+  function renderChoicePanel(resultObj = null) {
+    const choicesHtml = currentChoices.map((c, idx) => {
+      let cls = 'choice-btn', dis = !!resultObj;
+      if (resultObj) { if (c.id === currentCountry.id) cls += ' ans-correct'; else if (c.id === selectedChoiceId || wrongChoiceIds.has(c.id)) cls += ' ans-wrong'; }
+      else if (wrongChoiceIds.has(c.id)) { cls += ' ans-wrong'; dis = true; } else if (c.id === selectedChoiceId) cls += ' selected';
+      return `<button class="${cls}" data-id="${c.id}" ${dis ? 'disabled' : ''}><span class="choice-num">${idx + 1}</span><span>${c.name}</span></button>`;
+    }).join('');
+    const footerHtml = !resultObj
+      ? `<button class="btn-primary" id="btn-submit-choice" ${selectedChoiceId ? '' : 'disabled'}>決定</button>`
+      : `<div class="result-card ${resultObj.isCorrect ? (resultObj.isFirst ? 'correct' : 'correct2') : 'incorrect'}"><div class="result-title"><span class="pill-tag ${resultObj.isCorrect ? (resultObj.isFirst ? 'pill-correct' : 'pill-correct2') : 'pill-incorrect'}">${resultObj.isCorrect ? '正解' : '不正解'}</span></div>
+          <div class="result-detail">正解：「${currentCountry.name}」</div><div class="explanation-box">${currentCountry.note}<div class="explanation-meta">${currentCountry.loc}</div></div>
+          <button class="btn-dark" id="btn-next-q">次の問題へ →</button></div>`;
+    $('side-panel').innerHTML = `<div class="panel-header"><span class="mode-badge">${currentMode === 'review' ? '誤答復習' : `第${currentIndex + 1}問`}</span><span class="target-count">対象: ${queue.length}か国</span></div>
+      <div class="prompt-sub">${REGION_NAMES[activeQuestionRegion]}表示・赤く点滅している国を答えよ</div><div class="choices-list" style="margin-top:10px;">${choicesHtml}</div>${footerHtml}`;
+    $('side-panel').querySelectorAll('.choice-btn').forEach(b => b.onclick = () => { if (!answeredCurrent) { selectedChoiceId = b.dataset.id; renderChoicePanel(); } });
+    if ($('btn-submit-choice')) $('btn-submit-choice').onclick = () => {
+      if (!selectedChoiceId || answeredCurrent) return;
+      if (selectedChoiceId === currentCountry.id) {
+        answeredCurrent = true; const isFirst = choiceAttempts === 0;
+        if (isFirst) { correctCount++; countryStates[currentCountry.id] = 'state-correct1'; } else countryStates[currentCountry.id] = 'state-correct2';
+        streak++; updateMapClasses(); updateHeaderBadges(); saveCurrentProgress(); renderChoicePanel({ isCorrect: true, isFirst });
+      } else {
+        choiceAttempts++;
+        if (settings.choiceRetry && choiceAttempts === 1) { wrongChoiceIds.add(selectedChoiceId); selectedChoiceId = null; renderChoicePanel(); }
+        else { answeredCurrent = true; streak = 0; recordWrong(currentCountry.id, 'choice', activeQuestionRegion); countryStates[currentCountry.id] = 'state-incorrect'; updateMapClasses(); updateHeaderBadges(); saveCurrentProgress(); renderChoicePanel({ isCorrect: false }); }
+      }
+    };
+    if ($('btn-next-q')) $('btn-next-q').onclick = () => loadQuestion(currentIndex + 1);
+  }
+  function renderInputPanel(resultObj = null) {
+    const bodyHtml = !resultObj
+      ? `<input type="text" class="text-input" id="country-text-input" placeholder="国名を入力（ひらがな可）" autocomplete="off"><button class="btn-primary" id="btn-submit-input">解答する</button>`
+      : `<div class="result-card ${resultObj.isCorrect ? (resultObj.isFirst ? 'correct' : 'correct2') : 'incorrect'}"><div class="result-title"><span class="pill-tag ${resultObj.isCorrect ? (resultObj.isFirst ? 'pill-correct' : 'pill-correct2') : 'pill-incorrect'}">${resultObj.isCorrect ? '正解' : '不正解'}</span></div>
+          <div class="result-detail">入力：「${resultObj.val || '未入力'}」 → 正解：「${currentCountry.name}」</div><div class="explanation-box">${currentCountry.note}<div class="explanation-meta">${currentCountry.loc}</div></div>
+          <button class="btn-dark" id="btn-next-q">次の問題へ →</button></div>`;
+    $('side-panel').innerHTML = `<div class="panel-header"><span class="mode-badge">${currentMode === 'review' ? '誤答復習' : `第${currentIndex + 1}問`}</span><span class="target-count">対象: ${queue.length}か国</span></div>
+      <div class="prompt-sub">${REGION_NAMES[activeQuestionRegion]}表示・赤く点滅している国の名前を入力</div><div style="margin-top:12px;">${bodyHtml}</div>`;
+    const check = () => {
+      if (answeredCurrent) return;
+      const val = ($('country-text-input')?.value || '').trim(), norm = toHiragana(val);
+      const ok = norm.length > 0 && (norm === toHiragana(currentCountry.name) || norm === toHiragana(currentCountry.kana) || (currentCountry.id === 'uae' && norm === 'uae'));
+      if (ok) {
+        answeredCurrent = true; const isFirst = inputAttempts === 0;
+        if (isFirst) { correctCount++; countryStates[currentCountry.id] = 'state-correct1'; } else countryStates[currentCountry.id] = 'state-correct2';
+        streak++; updateMapClasses(); updateHeaderBadges(); saveCurrentProgress(); renderInputPanel({ isCorrect: true, isFirst, val });
+      } else {
+        inputAttempts++;
+        if (settings.inputRetry && inputAttempts === 1) renderInputPanel();
+        else { answeredCurrent = true; streak = 0; recordWrong(currentCountry.id, 'input', activeQuestionRegion); countryStates[currentCountry.id] = 'state-incorrect'; updateMapClasses(); updateHeaderBadges(); saveCurrentProgress(); renderInputPanel({ isCorrect: false, val }); }
+      }
+    };
+    if ($('btn-submit-input')) $('btn-submit-input').onclick = check;
+    if ($('country-text-input')) { $('country-text-input').focus(); $('country-text-input').onkeydown = (e) => { if (e.key === 'Enter') check(); }; }
+    if ($('btn-next-q')) $('btn-next-q').onclick = () => loadQuestion(currentIndex + 1);
+  }
+  function loadQuestion(idx) {
+    if (idx >= queue.length) {
+      $('side-panel').innerHTML = `<div class="empty-review"><h3>お疲れさまでした</h3><div style="font-size:1.8rem; font-weight:700; color:var(--primary);">${correctCount} / ${queue.length} 正解</div><button class="btn-primary" id="btn-retry-session">もう一度挑戦する</button><button class="btn-outline" style="width:100%;" id="btn-finish-home">トップページへ戻る</button></div>`;
+      $('btn-retry-session').onclick = () => startSession(null, true);
+      $('btn-finish-home').onclick = goTop;
+      return;
+    }
+    currentIndex = idx; currentCountry = queue[idx];
+    answeredCurrent = false; mapAttempts = 0; selectedCountryId = null; wrong1CountryId = null; selectedChoiceId = null; choiceAttempts = 0; wrongChoiceIds = new Set(); inputAttempts = 0;
+    if (currentMode === 'review') {
+      activeQuestionMode = settings.reviewOriginalMode ? (historyData.wrongModes[currentCountry.id] || 'choice') : 'map';
+      activeQuestionRegion = historyData.wrongRegions[currentCountry.id] || currentRegion;
+    } else {
+      activeQuestionMode = currentMode; activeQuestionRegion = currentRegion;
+    }
+    focusRegion(activeQuestionRegion);
+    if (activeQuestionMode === 'map') renderMapPanel();
+    else if (activeQuestionMode === 'choice') {
+      const others = shuffle(getRegionCountries(activeQuestionRegion).filter(c => c.id !== currentCountry.id)).slice(0, 3);
+      currentChoices = shuffle([currentCountry, ...others]); renderChoicePanel();
+    } else renderInputPanel();
+    updateMapClasses(); updateHeaderBadges(); saveCurrentProgress();
+  }
+  function startSession(customQueue = null) {
+    isQuizActive = true; $('top-view').style.display = 'none'; $('quiz-view').style.display = 'block';
+    pool = getRegionCountries(currentRegion); countryStates = {}; correctCount = 0; streak = 0; currentIndex = 0; studySelectedId = null;
+    document.querySelectorAll('#quiz-region-tabs .tab-btn').forEach(b => b.classList.toggle('active', b.dataset.region === currentRegion));
+    document.querySelectorAll('#quiz-mode-tabs .mode-tab').forEach(b => b.classList.toggle('active', b.dataset.mode === currentMode));
+    $('label-toggle-wrap').style.display = currentMode === 'study' ? 'flex' : 'none';
+    $('map-overlay').classList.remove('show');
+    activeQuestionRegion = currentRegion; focusRegion(currentRegion);
+    if (currentMode === 'study') { queue = pool.slice(); renderStudyPanel(); updateMapClasses(); updateHeaderBadges(); }
+    else if (currentMode === 'review') {
+      queue = shuffle(pool.filter(c => (historyData.wrongIds[c.id] || 0) > 0));
+      if (queue.length === 0) {
+        $('map-overlay').textContent = '間違えたことのある国はありません'; $('map-overlay').classList.add('show');
+        $('side-panel').innerHTML = `<div class="empty-review"><h3>間違えたことのある国はありません</h3><button class="btn-primary" id="btn-empty-home">トップページへ戻る</button></div>`;
+        $('btn-empty-home').onclick = goTop;
+      } else loadQuestion(0);
+    } else { queue = customQueue ? customQueue.slice() : shuffle(pool); loadQuestion(0); }
+  }
+  function goTop() { saveCurrentProgress(); isQuizActive = false; $('quiz-view').style.display = 'none'; $('top-view').style.display = 'block'; updateHeaderBadges(); closeMenu(); }
+  function openMenu() { $('drawer').classList.add('open'); $('drawer-backdrop').classList.add('open'); $('btn-open-menu').classList.add('open'); $('menu-btn-label').textContent = '閉じる'; }
+  function closeMenu() { $('drawer').classList.remove('open'); $('drawer-backdrop').classList.remove('open'); $('btn-open-menu').classList.remove('open'); $('menu-btn-label').textContent = 'メニュー'; }
+
+  function initEvents() {
+    $('btn-open-menu').onclick = () => $('drawer').classList.contains('open') ? closeMenu() : openMenu();
+    $('drawer-backdrop').onclick = closeMenu;
+    $('menu-go-top').onclick = goTop;
+    $('menu-open-login').onclick = () => { closeMenu(); updateLoginUI(); $('login-toast').classList.remove('show'); $('login-modal').classList.add('open'); };
+    $('btn-close-login-x').onclick = () => $('login-modal').classList.remove('open');
+    const doLogin = (provider) => {
+      currentUser = { provider }; try { localStorage.setItem(AUTH_USER_KEY, JSON.stringify(currentUser)); } catch (e) {}
+      saveBackup(); updateLoginUI(); $('login-toast').textContent = `${provider}でログインしました`; $('login-toast').classList.add('show');
+    };
+    $('btn-login-google').onclick = () => doLogin('Google');
+    $('btn-login-apple').onclick = () => doLogin('Apple');
+    $('btn-logout').onclick = () => { currentUser = null; try { localStorage.removeItem(AUTH_USER_KEY); } catch (e) {} updateLoginUI(); $('login-toast').textContent = 'ログアウトしました'; $('login-toast').classList.add('show'); };
+    $('btn-restore-backup').onclick = () => {
+      try {
+        const raw = localStorage.getItem(AUTH_BACKUP_KEY);
+        if (raw) { const parsed = JSON.parse(raw); if (parsed.historyData) { historyData = { progress: {}, wrongIds: {}, wrongModes: {}, wrongRegions: {}, ...parsed.historyData }; saveStorage(); $('login-toast').textContent = 'バックアップから履歴を復元しました'; $('login-toast').classList.add('show'); return; } }
+      } catch (e) {}
+      $('login-toast').textContent = '復元できるバックアップがありません'; $('login-toast').classList.add('show');
+    };
+    document.querySelectorAll('#top-mode-grid .select-pill').forEach(btn => { btn.onclick = () => { document.querySelectorAll('#top-mode-grid .select-pill').forEach(b => b.classList.remove('active')); btn.classList.add('active'); currentMode = btn.dataset.mode; $('btn-ai-analysis').disabled = !AI_ELIGIBLE_MODES.has(currentMode); }; });
+    document.querySelectorAll('#top-region-grid .select-pill').forEach(btn => { btn.onclick = () => { document.querySelectorAll('#top-region-grid .select-pill').forEach(b => b.classList.remove('active')); btn.classList.add('active'); currentRegion = btn.dataset.region; }; });
+    $('btn-start').onclick = () => startSession();
+    document.querySelectorAll('#quiz-region-tabs .tab-btn').forEach(b => b.onclick = () => { currentRegion = b.dataset.region; startSession(); });
+    document.querySelectorAll('#quiz-mode-tabs .mode-tab').forEach(b => b.onclick = () => { currentMode = b.dataset.mode; startSession(); });
+    $('toggle-all-labels').onchange = (e) => $('world-svg').classList.toggle('show-labels', e.target.checked);
+    const bindAcc = (b, c) => { $(b).onclick = () => { const open = $(c).classList.toggle('open'); $(b).classList.toggle('open', open); }; };
+    bindAcc('acc-mode-btn', 'acc-mode-content'); bindAcc('acc-history-btn', 'acc-history-content'); bindAcc('accordion-delete-btn', 'accordion-delete-content');
+    const bindToggle = (id, key) => { const el = $(id); if (!el) return; el.checked = !!settings[key]; el.onchange = () => { settings[key] = el.checked; updateMapClasses(); saveStorage(); }; };
+    bindToggle('toggle-map-retry', 'mapRetry'); bindToggle('toggle-choice-retry', 'choiceRetry'); bindToggle('toggle-input-retry', 'inputRetry');
+    bindToggle('toggle-review-original', 'reviewOriginalMode'); bindToggle('toggle-study-label', 'studyTapLabel'); bindToggle('toggle-map-colors', 'showMapColors');
+    let delMode = 'progress';
+    $('btn-del-progress-only').onclick = () => { delMode = 'progress'; $('delete-confirm-text').textContent = '途中進捗を削除しますか？'; $('delete-step1').style.display = 'none'; $('delete-step2').classList.add('show', 'gray'); };
+    $('btn-del-all-init').onclick = () => { delMode = 'all'; $('delete-confirm-text').textContent = '誤答記録も含めすべて初期化しますか？'; $('delete-step1').style.display = 'none'; $('delete-step2').classList.remove('gray'); $('delete-step2').classList.add('show'); };
+    $('btn-del-back').onclick = () => { $('delete-step1').style.display = 'block'; $('delete-step2').classList.remove('show', 'gray'); };
+    $('btn-del-execute').onclick = () => {
+      if (currentUser) saveBackup();
+      if (delMode === 'all') { historyData = { progress: {}, wrongIds: {}, wrongModes: {}, wrongRegions: {} }; try { localStorage.removeItem(STORAGE_KEY); } catch (e) {} } else { historyData.progress = {}; saveStorage(); }
+      countryStates = {}; correctCount = 0; streak = 0; $('delete-step1').style.display = 'block'; $('delete-step2').classList.remove('show', 'gray');
+      $('delete-success-toast').textContent = currentUser ? '削除しました（バックアップから復元できます）' : '削除しました'; $('delete-success-toast').classList.add('show');
+      updateMapClasses(); updateHeaderBadges();
+    };
+    $('btn-ai-analysis').onclick = () => {
+      const stats = Object.keys(REGION_NAMES).filter(k => k !== 'all').map(r => ({ name: REGION_NAMES[r], wrong: getRegionCountries(r).reduce((a, c) => a + (historyData.wrongIds[c.id] || 0), 0) }));
+      const total = stats.reduce((a, b) => a + b.wrong, 0);
+      if (total === 0) { $('ai-modal-body').innerHTML = '<p>まだ誤答データがありません。</p>'; $('btn-start-weak-training').style.display = 'none'; }
+      else { const max = Math.max(...stats.map(s => s.wrong), 1); $('ai-modal-body').innerHTML = stats.map(s => `<div class="weak-bar-row"><span>${s.name}</span><span>${s.wrong}回</span></div><div class="weak-bar-bg"><div class="weak-bar-fill" style="width:${(s.wrong/max)*100}%"></div></div>`).join(''); $('btn-start-weak-training').style.display = 'inline-block'; }
+      $('ai-modal').classList.add('open');
+    };
+    $('btn-close-ai-modal').onclick = () => $('ai-modal').classList.remove('open');
+    $('btn-start-weak-training').onclick = () => { $('ai-modal').classList.remove('open'); currentRegion = 'all'; startSession(COUNTRIES.filter(c => (historyData.wrongIds[c.id] || 0) > 0)); };
+    $('btn-open-help').onclick = () => { document.querySelectorAll('#help-modal .help-item').forEach(i => { i.style.display = i.dataset.helpMode === currentMode ? 'block' : 'none'; i.classList.toggle('active', i.dataset.helpMode === currentMode); }); $('help-modal').classList.add('open'); };
+    $('btn-close-help-x').onclick = () => $('help-modal').classList.remove('open');
+    $('btn-help-back').onclick = () => $('help-modal').classList.remove('open');
+    $('btn-help-start').onclick = () => { $('help-modal').classList.remove('open'); startSession(); };
+    $('zoom-in').onclick = () => { const nw = viewBox.w * 0.78; viewBox.x += (viewBox.w - nw) / 2; viewBox.y += (viewBox.h - nw * 0.5) / 2; viewBox.w = nw; applyViewBox(); };
+    $('zoom-out').onclick = () => { const nw = viewBox.w * 1.28; viewBox.x -= (nw - viewBox.w) / 2; viewBox.y -= (nw * 0.5 - viewBox.h) / 2; viewBox.w = nw; applyViewBox(); };
+    $('zoom-reset').onclick = () => focusRegion(currentMode === 'review' ? activeQuestionRegion : currentRegion);
+    const stage = $('map-stage');
+    stage.addEventListener('pointerdown', (e) => { if (!e.target.closest('.zoom-controls')) { isPanning = true; panStart = { x: e.clientX, y: e.clientY, vx: viewBox.x, vy: viewBox.y }; } });
+    window.addEventListener('pointermove', (e) => { if (!isPanning) return; const r = stage.getBoundingClientRect(); viewBox.x = panStart.vx - (e.clientX - panStart.x) * (viewBox.w / r.width); viewBox.y = panStart.vy - (e.clientY - panStart.y) * (viewBox.h / r.height); applyViewBox(); });
+    window.addEventListener('pointerup', () => { isPanning = false; });
+  }
+
+  loadAuthUser();
+  loadStorage();
+  updateLoginUI();
+  buildMap();
+  initEvents();
+})();
+</script>
+</body>
+</html>
