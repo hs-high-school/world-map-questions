@@ -383,19 +383,23 @@
   .grid-label { font-size: 10px; fill: #334155; font-weight: 600; pointer-events: none; user-select: none; }
   .continent-bg { fill: #e2e8f0; stroke: #0f172a; stroke-width: 0.7; pointer-events: none; }
   .country-label {
-    font-size: 6.2px;
+    font-size: var(--label-size, 6.2px);
     font-weight: 700;
     fill: #0f172a;
     text-anchor: middle;
+    dominant-baseline: central;
     pointer-events: none;
     user-select: none;
     display: none;
     paint-order: stroke;
     stroke: #ffffff;
-    stroke-width: 1.8px;
+    stroke-width: var(--label-stroke, 1.8px);
     stroke-linejoin: round;
   }
-  .country-node.force-label .country-label { font-size: 8.5px; stroke-width: 2.4px; }
+  .country-node.force-label .country-label {
+    font-size: var(--label-size-force, 8.5px);
+    stroke-width: var(--label-stroke-force, 2.4px);
+  }
   #world-svg.show-labels .country-node:not(.dimmed) .country-label,
   .country-node.force-label .country-label { display: block; }
 
@@ -506,7 +510,7 @@
   .drawer.open { right: 0; }
   .drawer-header { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid var(--border); font-weight: 700; font-size: 1.05rem; }
   .drawer-body { flex: 1; overflow-y: auto; padding: 16px 20px; }
-  .drawer-footer { padding: 10px 20px; border-top: 1px solid var(--border); font-size: 0.74rem; font-weight: 700; color: var(--text-muted); text-align: right; }
+  .drawer-footer { padding: 12px 20px; border-top: 1px solid var(--border); text-align: right; font-size: 0.78rem; font-weight: 700; color: var(--text-muted); }
   .drawer-section-label { font-size: 0.74rem; font-weight: 700; color: var(--text-muted); margin: 14px 0 8px; }
   .drawer-link {
     width: 100%; background: none; border: none; border-bottom: 1px solid var(--border);
@@ -554,7 +558,6 @@
   .sub-accordion-content.open { display: block; }
   .accordion-content { display: none; padding: 6px 0 10px; }
   .accordion-content.open { display: block; }
-  .btn-danger-outline { width: 100%; background: var(--surface); border: 1px solid #fca5a5; color: var(--red); border-radius: 8px; padding: 9px 12px; font-size: 0.8rem; font-weight: 700; cursor: pointer; margin-bottom: 8px; }
   .success-toast { background: var(--green-bg); border: 1px solid #15803d; color: #14532d; border-radius: 8px; padding: 9px 12px; font-size: 0.8rem; font-weight: 700; text-align: center; margin-top: 8px; display: none; }
   .success-toast.show { display: block; }
 
@@ -660,7 +663,7 @@
           <span class="step-num">2</span>
           <span>対象地域を選択</span>
         </div>
-        <span class="section-hint" id="top-action-hint">地域を選んで「スタート」または「AI弱点分析・特訓問題作成」</span>
+        <span class="section-hint" id="top-action-hint">地域を選んで「スタート▶︎」または「AI弱点分析・特訓問題作成」</span>
       </div>
       <div class="region-grid" id="top-region-grid">
         <button class="select-pill region-pill" data-region="asia"><span>アジア</span><span class="count-tag">38か国・地域</span></button>
@@ -673,7 +676,7 @@
       </div>
 
       <div class="top-actions">
-        <button class="btn-start" id="btn-start">スタート</button>
+        <button class="btn-start" id="btn-start">スタート▶︎</button>
         <button class="btn-ai" id="btn-ai-analysis">AI弱点分析・特訓問題作成</button>
         <button class="btn-help" id="btn-open-help">問題の説明を見る</button>
       </div>
@@ -728,8 +731,8 @@
           </div>
         </div>
       </div>
-
-      <aside class="side-panel" id="side-panel"></aside>
+  <div class="drawer-footer">v2.4.4</div>
+</aside>
     </div>
   </section>
 </main>
@@ -917,7 +920,7 @@
       </div>
     </div>
   </div>
-  <div class="drawer-footer">v2.4.2</div>
+  <div class="drawer-footer">v2.5.2</div>
 </aside>
 
 <!-- AI Weakness Analysis Modal -->
@@ -951,7 +954,7 @@
       <div class="help-item" data-help-mode="study"><strong>地図を見る</strong>国名や地図をタップして、位置と簡単な解説を確認できます。</div>
     </div>
     <div style="display:flex; gap:10px;">
-      <button class="btn-primary" id="btn-help-start">スタート</button>
+      <button class="btn-primary" id="btn-help-start">スタート▶︎</button>
       <button class="btn-outline" id="btn-help-back" style="padding:10px 24px; white-space:nowrap; flex-shrink:0;">戻る</button>
     </div>
   </div>
@@ -1320,7 +1323,7 @@
         const g = el('g', { class: 'country-node', 'data-id': c.id });
         g.appendChild(el('path', { d, class: 'country-shape' }));
         const pos = projectCountry(c.lon, c.lat);
-        const lbl = el('text', { x: pos.x.toFixed(1), y: (pos.y + 3).toFixed(1), class: 'country-label' });
+        const lbl = el('text', { x: pos.x.toFixed(1), y: pos.y.toFixed(1), class: 'country-label' });
         lbl.textContent = c.name;
         g.appendChild(lbl);
         g.addEventListener('click', () => onCountryTap(c.id));
@@ -1541,7 +1544,7 @@
     if (!btn) return;
     const eligible = AI_ELIGIBLE_MODES.has(currentMode);
     btn.disabled = !eligible;
-    if (hint) hint.textContent = eligible ? '地域を選んで「スタート」または「AI弱点分析・特訓問題作成」' : '地域を選んで「スタート」';
+    if (hint) hint.textContent = eligible ? '地域を選んで「スタート▶︎」または「AI弱点分析・特訓問題作成」' : '地域を選んで「スタート▶︎」';
   }
 
   function clampViewBox() {
@@ -1550,10 +1553,20 @@
     viewBox.x = Math.max(0, Math.min(MAP_W - viewBox.w, viewBox.x));
     viewBox.y = Math.max(0, Math.min(MAP_H - viewBox.h, viewBox.y));
   }
+  function updateLabelScale() {
+    const svg = $('world-svg');
+    if (!svg) return;
+    const scale = viewBox.w / MAP_W;
+    svg.style.setProperty('--label-size', `${Math.max(2.2, Math.min(7.5, 6.2 * Math.pow(scale, 0.7))).toFixed(2)}px`);
+    svg.style.setProperty('--label-stroke', `${Math.max(0.6, Math.min(2.0, 1.8 * Math.pow(scale, 0.7))).toFixed(2)}px`);
+    svg.style.setProperty('--label-size-force', `${Math.max(3.2, Math.min(10.0, 8.5 * Math.pow(scale, 0.65))).toFixed(2)}px`);
+    svg.style.setProperty('--label-stroke-force', `${Math.max(0.9, Math.min(2.8, 2.4 * Math.pow(scale, 0.65))).toFixed(2)}px`);
+  }
   function applyViewBox() {
     clampViewBox();
     const svg = $('world-svg');
     if (svg) svg.setAttribute('viewBox', `${viewBox.x} ${viewBox.y} ${viewBox.w} ${viewBox.h}`);
+    updateLabelScale();
   }
   function focusRegion(region) {
     const presets = {
@@ -1579,7 +1592,7 @@
         const lbl = node.querySelector('.country-label');
         if (lbl) {
           const pos = dispRegion === 'europe' ? projectCountry(42, 60) : projectCountry(c.lon, c.lat);
-          lbl.setAttribute('x', pos.x.toFixed(1)); lbl.setAttribute('y', (pos.y + 3).toFixed(1));
+          lbl.setAttribute('x', pos.x.toFixed(1)); lbl.setAttribute('y', pos.y.toFixed(1));
         }
       }
       if (!(dispRegion === 'all' || (c && c.region === dispRegion))) node.classList.add('dimmed');
